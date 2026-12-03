@@ -13,10 +13,12 @@ logoutRouter.post('/', strictActionLimiter, async (req, res) => {
             await db.delete(refreshTokens).where(eq(refreshTokens.token, refreshTokenValue));
         }
 
+        const isProd = process.env.NODE_ENV === 'production';
         const cookieOptions = {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
+            secure: isProd,
             signed: true,
+            sameSite: isProd ? ('none' as const) : ('lax' as const),
         };
 
         // Clear the auth_token and refresh_token cookies
