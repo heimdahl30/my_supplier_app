@@ -23,8 +23,7 @@ geoRouter.get('/reverse-geocode', async (req, res) => {
             headers: {
                 Accept: 'application/json',
                 'Accept-Language': 'en',
-                'User-Agent':
-                    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) FreshGrocerApp/2.0 (contact: abhinav0951@gmail.com)',
+                'User-Agent': 'MyStoreSupplyApp/1.0 (https://my-supplier-app.vercel.app)',
             },
         });
 
@@ -81,6 +80,46 @@ geoRouter.get('/search-address', async (req, res) => {
             `[GEO SEARCH ACTIVE] Processing structural map sync for query text: "${searchString}"`
         );
 
+        // 1. Photon (Komoot's OSM geocoder — fast & never blocks Render/AWS cloud IPs)
+        try {
+            const photonRes = await axios.get('https://photon.komoot.io/api', {
+                params: {
+                    q: searchString,
+                    limit: 1,
+                    lang: 'en',
+                },
+                timeout: 5000,
+            });
+
+            const feature = photonRes.data?.features?.[0];
+            if (feature?.geometry?.coordinates) {
+                const [lon, lat] = feature.geometry.coordinates;
+                const props = feature.properties || {};
+                const displayName = [
+                    props.name,
+                    props.street,
+                    props.district || props.suburb,
+                    props.city || props.town || props.village,
+                    props.state,
+                    props.postcode,
+                    props.country,
+                ]
+                    .filter(Boolean)
+                    .join(', ');
+
+                return res.status(200).json([
+                    {
+                        lat: String(lat),
+                        lon: String(lon),
+                        display_name: displayName || searchString,
+                        address: props,
+                    },
+                ]);
+            }
+        } catch (photonErr) {
+            console.warn('[GEO SEARCH] Photon fallback triggered:', photonErr);
+        }
+
         const response = await axios.get('https://nominatim.openstreetmap.org/search', {
             params: {
                 q: searchString, // Safely mapped out as a guaranteed primitive string cell
@@ -92,8 +131,7 @@ geoRouter.get('/search-address', async (req, res) => {
             headers: {
                 Accept: 'application/json',
                 'Accept-Language': 'en',
-                'User-Agent':
-                    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) FreshGrocerApp/2.0 (contact: abhinav0951@gmail.com)',
+                'User-Agent': 'MyStoreSupplyApp/1.0 (https://my-supplier-app.vercel.app)',
             },
         });
 
