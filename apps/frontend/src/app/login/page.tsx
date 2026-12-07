@@ -19,6 +19,7 @@ export default function LoginPage() {
     const router = useRouter();
     const { handleLogin, isLoading, user, isAuthenticated } = useAuth();
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     // 🛡️ THE ARCHITECTURAL COMPONENT GUARD FIREWALL
     // This hook automatically routes authenticated traffic away based on their database role
@@ -52,7 +53,7 @@ export default function LoginPage() {
 
     const onSubmitHandler = async (data: LoginFormValues) => {
         setErrorMsg(null);
-
+        setIsSubmitting(true);
         try {
             const loggedInUser = await handleLogin({ email: data.email, password: data.password });
             // Role-based routing
@@ -68,6 +69,8 @@ export default function LoginPage() {
                 // Fallback for edge cases where a raw string or unmapped object was thrown
                 setErrorMsg('An unexpected authentication error took place.');
             }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -108,7 +111,7 @@ export default function LoginPage() {
                     disabled={isLoading}
                     className="w-full mt-6 bg-blue-600 text-white p-3 rounded-xl font-bold text-md tracking-wide transition"
                 >
-                    {isLoading ? 'Signing In...' : 'Sign In'}
+                    {isSubmitting ? 'Signing In...' : 'Sign In'}
                 </button>
             </form>
         </div>
