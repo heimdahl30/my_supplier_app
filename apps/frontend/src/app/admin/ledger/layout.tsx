@@ -1,19 +1,13 @@
 'use client';
 
 import React from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import Link from 'next/dist/client/link';
 
 export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
-    const router = useRouter();
     const pathname = usePathname();
     const { user } = useAuth(); // Extracted safely from your global vault
-
-    // Quick logout action handler to return to the public storefront safely
-    const handleAdminExit = () => {
-        // Here you can clear session contexts if needed
-        router.push('/store');
-    };
 
     return (
         <div className="min-h-screen bg-slate-900 flex flex-col">
@@ -39,8 +33,8 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
                     <div className="flex items-center space-x-6">
                         {/* Middle: Active Segment Path Switching Link Tabs */}
                         <nav className="hidden sm:flex items-center space-x-1">
-                            <button
-                                onClick={() => router.push('/admin/addProduct')}
+                            <Link
+                                href="/admin/addProduct"
                                 className={`px-4 py-2 text-xs font-bold tracking-wide uppercase rounded-xl transition active:scale-95 ${
                                     pathname === '/admin/addProduct'
                                         ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/10'
@@ -48,10 +42,10 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
                                 }`}
                             >
                                 📦 Add Stock
-                            </button>
+                            </Link>
 
-                            <button
-                                onClick={() => router.push('/admin/ledger')}
+                            <Link
+                                href="/admin/ledger"
                                 className={`px-4 py-2 text-xs font-bold tracking-wide uppercase rounded-xl transition active:scale-95 ${
                                     pathname === '/admin/ledger'
                                         ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/10'
@@ -59,16 +53,16 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
                                 }`}
                             >
                                 📊 Financial Ledger
-                            </button>
+                            </Link>
                         </nav>
 
                         {/* Right Side: Secure System Exit Portal Escape Button */}
-                        <button
-                            onClick={handleAdminExit}
+                        <Link
+                            href="/store"
                             className="border border-slate-700 hover:border-red-500/30 hover:bg-red-500/10 text-slate-400 hover:text-red-400 px-4 py-2 rounded-xl text-xs font-bold tracking-wide uppercase transition active:scale-95"
                         >
                             Exit Portal 🚪
-                        </button>
+                        </Link>
                     </div>
                 </div>
             </header>
