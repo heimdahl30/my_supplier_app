@@ -17,6 +17,15 @@ function unsignExpressCookie(cookieValue: string | undefined): string | null {
 export async function proxy(request: NextRequest) {
     const currentUrlPath = request.nextUrl.pathname; //nextUrl is an object which has fields like pathname, search, origin, etc. Here we are extracting the pathname from the nextUrl object of the request.
 
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
+
+    const isCrossOriginBackend =
+        !backendUrl.includes('localhost') && !backendUrl.includes('127.0.0.1');
+
+    if (isCrossOriginBackend) {
+        return NextResponse.next();
+    }
+
     // 🕵️‍♂️ 1. RETRIEVE THE RAW COOKIE TEXT STRINGS FROM THE EDGE EDGE BUFFER
     const rawAuthCookie = request.cookies.get('auth_token')?.value; //rawAuthCookie will be an object with fields name and value.
     const rawRefreshCookie = request.cookies.get('refresh_token')?.value;
@@ -42,17 +51,14 @@ export async function proxy(request: NextRequest) {
             try {
                 // Reach across the local network channels directly into your Express port 5000 endpoint!
                 // Critical: We must manually pass the cookie in the headers since this is server-to-server!
-                const refreshResponse = await fetch(
-                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/login/refresh-token`,
-                    {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            // Manually pass the signed cookie to Express so req.signedCookies in Express can read it!
-                            Cookie: `refresh_token=${rawRefreshCookie}`,
-                        },
-                    }
-                );
+                const refreshResponse = await fetch(`${backendUrl}/api/v1/login/refresh-token`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        // Manually pass the signed cookie to Express so req.signedCookies in Express can read it!
+                        Cookie: `refresh_token=${rawRefreshCookie}`,
+                    },
+                });
 
                 // refreshResponse will be an object with fields like status, headers, body, etc. headers will have fields 'set-cookie', 'content-type', etc.
 
