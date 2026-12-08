@@ -17,7 +17,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
     const router = useRouter();
-    const { handleLogin, isLoading, user, isAuthenticated } = useAuth();
+    const { handleLogin, user, isAuthenticated } = useAuth();
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -108,7 +108,7 @@ export default function LoginPage() {
                 </div>
                 <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isSubmitting}
                     className="w-full mt-6 bg-blue-600 text-white p-3 rounded-xl font-bold text-md tracking-wide transition"
                 >
                     {isSubmitting ? 'Signing In...' : 'Sign In'}
