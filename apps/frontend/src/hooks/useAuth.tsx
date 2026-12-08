@@ -66,11 +66,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         async function checkActiveSession() {
             try {
-                const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/customers/account`, {
-                    method: 'GET',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include', // 🌟 THE MAGIC LINK! Forces fetch to pass your cookies!
-                });
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/customers/account`,
+                    {
+                        method: 'GET',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include', // 🌟 THE MAGIC LINK! Forces fetch to pass your cookies!
+                    }
+                );
 
                 if (response.ok) {
                     const userData = await response.json();
@@ -88,12 +91,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleLogin = async (payload: LoginCredentials) => {
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-                credentials: 'include',
-            });
+            const response = await fetch(
+                `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/login`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    credentials: 'include',
+                }
+            );
 
             if (!response.ok) {
                 const errorData = await response.json();
@@ -105,9 +111,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setAuth({ user: activeUserProfile, isLoading: false, isAuthenticated: true });
             // 🚀 2. THE FIX: Fetch their long-term database-saved cart lines instantly upon login!
             try {
-                const cartResponse = await axios.get(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/cart/fetch`, {
-                    withCredentials: true, // Crucial: Passes user identity cookies securely!
-                });
+                const cartResponse = await axios.get(
+                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/cart/fetch`,
+                    {
+                        withCredentials: true, // Crucial: Passes user identity cookies securely!
+                    }
+                );
 
                 if (cartResponse.data) {
                     // Instantly update your global React state with your real database rows!
@@ -128,16 +137,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleLogout = async () => {
         try {
-            // 1. Fire an empty POST request directly to your logout router path over the network
-            // credentials: 'include' (or withCredentials: true) ensures the signed cookies travel safely!
-            await axios.post(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/logout`, {}, { withCredentials: true });
-
+            //Optimistic: Reset UI state and navigate immediately (0ms perceived latency) before network request
             setQuantities({});
             setTotalBill(0);
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
 
-            // 2. Smoothly cascade the browser context back to the login gateway view
+            // 1. Smoothly cascade the browser context back to the login gateway view
             router.push('/login');
+
+            // 2. Fire an empty POST request directly to your logout router path over the network
+            // credentials: 'include' (or withCredentials: true) ensures the signed cookies travel safely!
+            await axios.post(
+                `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/logout`,
+                {},
+                { withCredentials: true }
+            );
         } catch (error) {
             console.error('Frontend logout call failed to execute:', error);
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
