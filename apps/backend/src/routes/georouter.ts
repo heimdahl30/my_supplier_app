@@ -2,6 +2,7 @@ import { Router } from 'express';
 import axios from 'axios';
 
 const geoRouter = Router();
+const geoCache = new Map<string, unknown>();
 
 // 📍 1. THE REVERSE GEOCODE PORTAL (Coordinates -> Text)
 geoRouter.get('/reverse-geocode', async (req, res) => {
@@ -10,6 +11,48 @@ geoRouter.get('/reverse-geocode', async (req, res) => {
 
         if (!lat || !lon || lat === 'undefined' || lon === 'undefined' || Number(lat) === 0) {
             return res.status(200).json({ display_name: 'Select location on map', address: {} });
+        }
+
+        const cacheKey = `rev:${Number(lat).toFixed(4)},${Number(lon).toFixed(4)}`;
+        if (geoCache.has(cacheKey)) {
+            return res.status(200).json(geoCache.get(cacheKey));
+        }
+
+        // Primary: Photon Reverse Geocoder
+        try {
+            const photonRes = await axios.get('https://photon.komoot.io/reverse', {
+                params: {
+                    lat: String(lat),
+                    lon: String(lon),
+                    lang: 'en',
+                },
+                timeout: 8000,
+            });
+
+            const feature = photonRes.data?.features?.[0];
+            if (feature?.properties) {
+                const props = feature.properties;
+                const displayName = [
+                    props.name,
+                    props.street,
+                    props.district || props.suburb,
+                    props.city || props.town || props.village,
+                    props.state,
+                    props.postcode,
+                    props.country,
+                ]
+                    .filter(Boolean)
+                    .join(', ');
+
+                const result = {
+                    display_name: displayName || 'Selected Pin Location',
+                    address: props,
+                };
+                geoCache.set(cacheKey, result);
+                return res.status(200).json(result);
+            }
+        } catch (photonErr) {
+            console.warn('[GEO REVERSE] Photon fallback triggered:', photonErr);
         }
 
         const response = await axios.get('https://nominatim.openstreetmap.org/reverse', {
@@ -88,7 +131,7 @@ geoRouter.get('/search-address', async (req, res) => {
                     limit: 1,
                     lang: 'en',
                 },
-                timeout: 5000,
+                timeout: 8000,
             });
 
             const feature = photonRes.data?.features?.[0];
