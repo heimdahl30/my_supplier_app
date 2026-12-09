@@ -137,21 +137,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleLogout = async () => {
         try {
-            //Optimistic: Reset UI state and navigate immediately (0ms perceived latency) before network request
-            setQuantities({});
-            setTotalBill(0);
-            setAuth({ user: null, isLoading: false, isAuthenticated: false });
-
-            // 1. Smoothly cascade the browser context back to the login gateway view
-            router.push('/login');
-
-            // 2. Fire an empty POST request directly to your logout router path over the network
+            // 1. Fire an empty POST request directly to your logout router path over the network
             // credentials: 'include' (or withCredentials: true) ensures the signed cookies travel safely!
             await axios.post(
                 `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/logout`,
                 {},
                 { withCredentials: true }
             );
+
+            setQuantities({});
+            setTotalBill(0);
+            setAuth({ user: null, isLoading: false, isAuthenticated: false });
+
+            // 1. Smoothly cascade the browser context back to the login gateway view
+            router.push('/login');
         } catch (error) {
             console.error('Frontend logout call failed to execute:', error);
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
