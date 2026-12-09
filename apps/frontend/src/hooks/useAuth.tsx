@@ -150,7 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
 
             // 1. Smoothly cascade the browser context back to the login gateway view
-            router.push('/login');
+            router.push('/store');
         } catch (error) {
             console.error('Frontend logout call failed to execute:', error);
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
