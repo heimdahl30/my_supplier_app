@@ -25,7 +25,11 @@ payoutRouter.patch('/payout-setup', authenticateToken, async (req, res) => {
     try {
         let razorpaySubAccountId: string;
 
-        if (process.env.NODE_ENV === 'development' || !process.env.RAZORPAY_KEY_ID) {
+        if (
+            process.env.NODE_ENV === 'development' ||
+            !process.env.RAZORPAY_KEY_ID ||
+            process.env.RAZORPAY_KEY_ID.startsWith('rzp_test_')
+        ) {
             console.log(
                 `🛡️ Sandbox Onboarding Activated: Simulating Account Creation for Driver #${userId}...`
             );
