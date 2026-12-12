@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/dist/client/link';
 import { useAuth } from '@/hooks/useAuth';
 import { io } from 'socket.io-client';
@@ -54,6 +54,8 @@ export default function CustomerOrdersPage() {
     const [historyPage, setHistoryPage] = useState(1);
     const itemsPerHistoryPage = 5; // Clean, compact display block
 
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+
     useEffect(() => {
         if (!isAuthenticated) {
             setTimeout(() => {
@@ -75,7 +77,10 @@ export default function CustomerOrdersPage() {
 
         fetchAccountData();
 
-        const socketInstance = io(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}`, { transports: ['websocket'] });
+        const socketInstance = io(
+            `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}`,
+            { transports: ['websocket'] }
+        );
 
         socketInstance.on('connect', () => {
             console.log(`🔌 Connected! Joining personal updates channel for customer_${user?.id}`);
@@ -565,6 +570,7 @@ export default function CustomerOrdersPage() {
                                     Upload Evidence Photos (Max 3)
                                 </label>
                                 <input
+                                    ref={fileInputRef}
                                     type="file"
                                     multiple
                                     accept="image/*"
@@ -577,6 +583,20 @@ export default function CustomerOrdersPage() {
                                                 );
                                                 return;
                                             }
+
+                                            const MAX_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+                                            const oversizedFile = filesArray.find(
+                                                (file) => file.size > MAX_SIZE_BYTES
+                                            );
+
+                                            if (oversizedFile) {
+                                                alert(
+                                                    `File "${oversizedFile.name}" exceeds the 15 MB limit. Please choose a smaller image.`
+                                                );
+                                                e.target.value = '';
+                                                return;
+                                            }
+
                                             setUploadedImages(filesArray);
                                         }
                                     }}
@@ -585,13 +605,34 @@ export default function CustomerOrdersPage() {
 
                                 {/* Minimalist visual preview tags grid indicator */}
                                 {uploadedImages.length > 0 && (
-                                    <div className="flex space-x-2 mt-2">
+                                    <div className="flex flex-wrap gap-2 mt-2">
                                         {uploadedImages.map((file, idx) => (
                                             <span
-                                                key={idx}
-                                                className="bg-slate-100 text-slate-700 text-[10px] font-mono px-2 py-1 rounded border border-slate-200 truncate max-w-[120px]"
+                                                key={`${file.name}-${idx}`}
+                                                className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-700 text-[10px] font-mono px-2 py-1 rounded border border-slate-200"
                                             >
-                                                📄 {file.name}
+                                                <span className="truncate max-w-[100px]">
+                                                    📄 {file.name}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const remaining = uploadedImages.filter(
+                                                            (_, i) => i !== idx
+                                                        );
+                                                        setUploadedImages(remaining);
+                                                        if (
+                                                            remaining.length === 0 &&
+                                                            fileInputRef.current
+                                                        ) {
+                                                            fileInputRef.current.value = '';
+                                                        }
+                                                    }}
+                                                    className="text-slate-400 hover:text-red-600 font-bold leading-none transition"
+                                                    title="Remove image"
+                                                >
+                                                    ✕
+                                                </button>
                                             </span>
                                         ))}
                                     </div>
