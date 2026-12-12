@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
+import api from '@/services/api';
+import axios from 'axios';
 
 interface Customer {
     id: number;
@@ -30,31 +32,23 @@ const DriverClaims = () => {
     const [isTableLoading, setIsTableLoading] = useState(true);
     const [orders, setOrders] = useState<Orders[]>([]);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     useEffect(() => {
         const fetchOrders = async () => {
-            setIsTableLoading(true); // Turn on table shimmer skeleton rows right before fetch starts
+            setIsTableLoading(true);
+            setErrorMsg(null);
             try {
-                const myOrders = await fetch(
-                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/orders/my-active-jobs`,
-                    {
-                        method: 'GET',
-                        credentials: 'include', // 🌟 THE MAGIC LINK! Forces fetch to pass your cookies!
-                    }
-                );
-
-                const ordersData = await myOrders.json();
-
-                if (!myOrders.ok) {
-                    throw new Error(ordersData.error || 'Failed to fetch my orders');
-                }
-
-                console.log('My Orders:', ordersData);
-                setOrders(ordersData);
+                const res = await api.get('/admin/orders/my-active-jobs');
+                setOrders(res.data);
             } catch (error) {
                 console.error('Error fetching my orders:', error);
+                const message = axios.isAxiosError(error)
+                    ? error.response?.data?.error || error.message
+                    : 'Failed to load claimed orders.';
+                setErrorMsg(message);
             } finally {
-                setIsTableLoading(false); // Turn off table skeletons safely when the data lands!
+                setIsTableLoading(false);
             }
         };
 
@@ -70,30 +64,16 @@ const DriverClaims = () => {
             console.log(`Action aborted by operator for Order #${id}.`);
             return;
         }
+        setErrorMsg(null);
         try {
-            const orderDelivered = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/orders/${id}/delivered`,
-                {
-                    method: 'PATCH',
-                    credentials: 'include',
-                }
-            );
-
-            // 🌟 Crucial: Await the JSON translation payload
-            const data = await orderDelivered.json();
-
-            if (orderDelivered.ok) {
-                setRefreshTrigger((prev) => prev + 1); //Triggers a re-fetch of the orders list
-            } else {
-                // Backend Error: Display the exact string ("Security Exception", etc.)
-                alert(`Failed: ${data.error}`);
-            }
+            await api.patch(`/admin/orders/${id}/delivered`);
+            setRefreshTrigger((prev) => prev + 1);
         } catch (error) {
-            // Severe Network Error
-            console.error('Critical transport network failure:', error);
-            alert(
-                'System Error: Unable to reach the server. Please check your network connection.'
-            );
+            console.error('Failed to mark order as delivered:', error);
+            const message = axios.isAxiosError(error)
+                ? error.response?.data?.error || error.message
+                : 'Unable to reach the server. Please check your connection.';
+            setErrorMsg(message);
         }
     };
 
@@ -122,6 +102,19 @@ const DriverClaims = () => {
                         <span>Refresh Now</span>
                     </button>
                 </div>
+
+                {errorMsg && (
+                    <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between">
+                        <span>⚠️ {errorMsg}</span>
+                        <button
+                            onClick={() => setErrorMsg(null)}
+                            className="text-red-500 hover:text-red-700 font-bold ml-4"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+
                 {/* 1. Main Table Wrapper with horizontal scrolling guardrail */}
                 <div className="w-full max-h-[500px] overflow-auto border border-slate-200 rounded-2xl bg-white shadow-sm mt-4">
                     <table className="w-full text-left border-collapse text-sm">

@@ -1,4 +1,6 @@
 'use client';
+import api from '@/services/api';
+import axios from 'axios';
 import { useEffect, useState } from 'react';
 
 interface Customer {
@@ -32,6 +34,8 @@ const DeliveredOrders = () => {
     const [isTableLoading, setIsTableLoading] = useState(true);
     const [orders, setOrders] = useState<Orders[]>([]);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     // 1. Pagination State Management
     const [currentPage, setCurrentPage] = useState(1);
@@ -85,24 +89,16 @@ const DeliveredOrders = () => {
         const fetchOrders = async () => {
             setIsTableLoading(true); // Turn on table shimmer skeleton rows right before fetch starts
             try {
-                const deliveredOrders = await fetch(
-                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/orders/delivered`,
-                    {
-                        method: 'GET',
-                        credentials: 'include', // 🌟 THE MAGIC LINK! Forces fetch to pass your cookies!
-                    }
-                );
-
-                const ordersData = await deliveredOrders.json();
-
-                if (!deliveredOrders.ok) {
-                    throw new Error(ordersData.error || 'Failed to fetch delivered orders');
-                }
+                const { data: ordersData } = await api.get('/admin/orders/delivered');
 
                 console.log('Delivered Orders:', ordersData);
                 setOrders(ordersData);
             } catch (error) {
                 console.error('Error fetching delivered orders:', error);
+                const message = axios.isAxiosError(error)
+                    ? error.response?.data?.error || error.message
+                    : 'Failed to fetch delivered orders.';
+                setErrorMsg(message);
             } finally {
                 setIsTableLoading(false); // Turn off table skeletons safely when the data lands!
             }
@@ -169,6 +165,19 @@ const DeliveredOrders = () => {
                         <span>Refresh Now</span>
                     </button>
                 </div>
+
+                {errorMsg && (
+                    <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between">
+                        <span>⚠️ {errorMsg}</span>
+                        <button
+                            onClick={() => setErrorMsg(null)}
+                            className="text-red-500 hover:text-red-700 font-bold ml-4"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+
                 {/* 1. Main Table Wrapper with horizontal scrolling guardrail */}
                 <div className="w-full max-h-[500px] overflow-auto border border-slate-200 rounded-2xl bg-white shadow-sm mt-4">
                     <table className="w-full text-left border-collapse text-sm">

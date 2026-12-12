@@ -1,5 +1,7 @@
 'use client';
 
+import api from '@/services/api';
+import axios from 'axios';
 import { useEffect, useState } from 'react';
 
 interface Customer {
@@ -52,6 +54,8 @@ const OrdersReceived = () => {
     const indexOfFirstItem = indexOfLastItem - itemsPerPage;
     const currentOrders = filteredOrders.slice(indexOfFirstItem, indexOfLastItem);
 
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
     // 🌟 THE VISUAL FIXED-WIDTH REWRITE: Always returns exactly 7 items!
     const getPageNumbers = () => {
         const pageNumbers: (number | string)[] = [];
@@ -94,21 +98,17 @@ const OrdersReceived = () => {
         const loadFreshOrders = async () => {
             setIsTableLoading(true); // Turn on table shimmer skeleton rows right before fetch starts
             try {
-                const orders = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/orders/packing`, {
-                    method: 'GET',
-                    credentials: 'include', // Ensure cookies are sent with the request
-                });
-                const data = await orders.json();
-                if (orders.ok) {
-                    console.log(data);
-                    setOrders(data);
-                } else {
-                    console.error('Failed to fetch orders:', data.error);
-                }
+                const { data } = await api.get('/admin/orders/packing');
+                console.log(data);
+                setOrders(data);
             } catch (error) {
                 console.error('Error fetching orders:', error);
+                const message = axios.isAxiosError(error)
+                    ? error.response?.data?.error || error.message
+                    : 'Failed to fetch packing orders.';
+                setErrorMsg(message);
             } finally {
-                setIsTableLoading(false); // Turn off table skeletons safely when the data lands!
+                setIsTableLoading(false);
             }
         };
 
@@ -136,30 +136,16 @@ const OrdersReceived = () => {
             console.log(`Action aborted by operator for Order #${id}.`);
             return;
         }
+        setErrorMsg(null);
         try {
-            const orderReady = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/orders/${id}/packed`,
-                {
-                    method: 'PATCH',
-                    credentials: 'include',
-                }
-            );
-
-            // 🌟 Crucial: Await the JSON translation payload
-            const data = await orderReady.json();
-
-            if (orderReady.ok) {
-                setRefreshTrigger((prev) => prev + 1); //Triggers a re-fetch of the orders list
-            } else {
-                // Backend Error: Display the exact string ("Security Exception", etc.)
-                alert(`Failed: ${data.error}`);
-            }
+            await api.patch(`/admin/orders/${id}/packed`);
+            setRefreshTrigger((prev) => prev + 1);
         } catch (error) {
-            // Severe Network Error
-            console.error('Critical transport network failure:', error);
-            alert(
-                'System Error: Unable to reach the server. Please check your network connection.'
-            );
+            console.error('Failed to mark order as packed:', error);
+            const message = axios.isAxiosError(error)
+                ? error.response?.data?.error || error.message
+                : 'Unable to reach the server. Please check your network connection.';
+            setErrorMsg(message);
         }
     };
 
@@ -188,6 +174,20 @@ const OrdersReceived = () => {
                         <span>Refresh Now</span>
                     </button>
                 </div>
+
+                {/* 🚨 User-visible error banner */}
+                {errorMsg && (
+                    <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between">
+                        <span>⚠️ {errorMsg}</span>
+                        <button
+                            onClick={() => setErrorMsg(null)}
+                            className="text-red-500 hover:text-red-700 font-bold ml-4"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+
                 {/* 🔍 Interactive Search Input Controller Box */}
                 <div className="mb-4 max-w-md relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">

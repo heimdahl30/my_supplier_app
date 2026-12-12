@@ -6,6 +6,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import api from '@/services/api';
+import axios from 'axios';
 
 // 🛡️ 1. SECURING DATA SCHEMAS CONTRACT VIA ZOD
 const productFormSchema = z.object({
@@ -119,27 +121,20 @@ export default function AdminAddProductPage() {
         ];
 
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/products`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(batchPayload),
-                credentials: 'include', // 🌟 CRITICAL: Passes cookies back so authenticateToken reads your session!
-            });
-
-            const responseData = await response.json();
-
-            if (!response.ok) {
-                throw new Error(responseData.error || 'Failed to submit inventory records.');
-            }
+            const { data: responseData } = await api.post('/admin/products', batchPayload);
 
             setSuccessMsg(
                 `Inventory Updated Successfully! Added ${responseData.products?.length || 1} product.`
             );
             reset(); // Clear all data input fields natively
         } catch (err: unknown) {
-            if (err instanceof Error) {
+            if (axios.isAxiosError(err)) {
+                setErrorMsg(
+                    err.response?.data?.error ||
+                        err.message ||
+                        'Failed to submit inventory records.'
+                );
+            } else if (err instanceof Error) {
                 setErrorMsg(err.message);
             } else {
                 setErrorMsg('A severe infrastructure error took place during submission.');

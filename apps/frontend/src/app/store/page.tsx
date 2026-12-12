@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation'; // 🌟 Make sure it is from 'next/navigation'!
 import Link from 'next/link';
+import api from '@/services/api';
+import axios from 'axios';
 
 type Category = 'produce' | 'dairy' | 'bakery' | 'fallback';
 
@@ -109,6 +111,8 @@ export default function GroceryStorefront() {
     const [promoSuccess, setPromoSuccess] = useState<string | null>(null);
     const [products, setProducts] = useState<Product[]>([]);
 
+    const [catalogError, setCatalogError] = useState<string | null>(null);
+
     // 🌟 THE ENTERPRISE STATE MAP SINGLETON
     const {
         user,
@@ -129,16 +133,14 @@ export default function GroceryStorefront() {
         // 🍏 A clean, standard single-pass data fetch loop on page mount
         async function fetchInitialCatalogSnapshot() {
             try {
-                const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/products`, {
-                    method: 'GET',
-                    headers: { 'Content-Type': 'application/json' },
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    setProducts(data.products); // Save the database array directly to state
-                }
+                const { data } = await api.get('/products');
+                setProducts(data.products);
             } catch (error) {
                 console.error('Failed loading product rows:', error);
+                const message = axios.isAxiosError(error)
+                    ? error.response?.data?.error || error.message
+                    : 'Failed to load grocery catalog.';
+                setCatalogError(message);
             }
         }
 
@@ -369,6 +371,18 @@ export default function GroceryStorefront() {
                     ))}
                 </div>
             </div>
+
+            {catalogError && (
+                <div className="mt-6 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between">
+                    <span>⚠️ {catalogError}</span>
+                    <button
+                        onClick={() => setCatalogError(null)}
+                        className="text-red-500 hover:text-red-700 font-bold ml-4"
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
 
             {/* 📦 AUTOMATED DATABASE REPETITION GRID */}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 mt-8">

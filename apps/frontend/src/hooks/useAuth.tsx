@@ -6,6 +6,7 @@ import type { Customer } from '@my-supply-app/types';
 import { usePathname } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
+import api from '@/services/api';
 
 // Contains ONLY the core baseline identity fields shared by EVERYONE on the platform
 export interface AuthUser {
@@ -66,23 +67,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         async function checkActiveSession() {
             try {
-                const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/customers/account`,
-                    {
-                        method: 'GET',
-                        headers: { 'Content-Type': 'application/json' },
-                        credentials: 'include', // 🌟 THE MAGIC LINK! Forces fetch to pass your cookies!
-                    }
-                );
-
-                if (response.ok) {
-                    const userData = await response.json();
-                    setAuth({ user: userData, isLoading: false, isAuthenticated: true });
-                } else {
-                    setAuth({ user: null, isLoading: false, isAuthenticated: false });
-                }
+                const { data: userData } = await api.get('/customers/account');
+                setAuth({ user: userData, isLoading: false, isAuthenticated: true });
             } catch (error) {
-                console.error('Error checking active session:', error);
+                if (axios.isAxiosError(error) && error.response?.status !== 401) {
+                    console.error(
+                        'Error checking active session:',
+                        error.response?.data?.error || error.message
+                    );
+                }
                 setAuth({ user: null, isLoading: false, isAuthenticated: false });
             }
         }
@@ -91,36 +84,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleLogin = async (payload: LoginCredentials) => {
         try {
-            const response = await fetch(
-                `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/login`,
-                {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                    credentials: 'include',
-                }
-            );
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || 'Authentication handshake rejected.');
-            }
-
-            const responseData = await response.json();
+            const { data: responseData } = await api.post('/login', payload);
             const activeUserProfile = responseData.customer;
             setAuth({ user: activeUserProfile, isLoading: false, isAuthenticated: true });
             // 🚀 2. THE FIX: Fetch their long-term database-saved cart lines instantly upon login!
             try {
-                const cartResponse = await axios.get(
-                    `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/cart/fetch`,
-                    {
-                        withCredentials: true, // Crucial: Passes user identity cookies securely!
-                    }
-                );
+                const { data: cartData } = await api.get('/cart/fetch');
 
-                if (cartResponse.data) {
+                if (cartData) {
                     // Instantly update your global React state with your real database rows!
-                    setQuantities(cartResponse.data);
+                    setQuantities(cartData);
                     console.log(
                         '🎉 Saved database basket data successfully restored to UI memory.'
                     );
@@ -131,6 +104,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             return activeUserProfile;
         } catch (error) {
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
+            if (axios.isAxiosError(error)) {
+                throw new Error(
+                    error.response?.data?.error ||
+                        error.message ||
+                        'Authentication handshake rejected.'
+                );
+            }
             throw error;
         }
     };
@@ -139,21 +119,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
             // 1. Fire an empty POST request directly to your logout router path over the network
             // credentials: 'include' (or withCredentials: true) ensures the signed cookies travel safely!
-            await axios.post(
-                `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/logout`,
-                {},
-                { withCredentials: true }
-            );
-
+            await api.post('/logout');
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                console.error(
+                    'Frontend logout call failed to execute:',
+                    error.response?.data?.error || error.message
+                );
+            } else {
+                console.error('Frontend logout call failed to execute:', error);
+            }
+        } finally {
             setQuantities({});
             setTotalBill(0);
             setAuth({ user: null, isLoading: false, isAuthenticated: false });
 
             // 1. Smoothly cascade the browser context back to the login gateway view
             router.push('/store');
-        } catch (error) {
-            console.error('Frontend logout call failed to execute:', error);
-            setAuth({ user: null, isLoading: false, isAuthenticated: false });
         }
     };
 

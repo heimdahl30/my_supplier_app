@@ -6,6 +6,8 @@ import L from 'leaflet';
 import type { DragEndEvent } from 'leaflet';
 
 import 'leaflet/dist/leaflet.css';
+import axios from 'axios';
+import api from '@/services/api';
 
 // 🍏 1. THE ICON FIX: Added the absolute, precise file path endpoints for real image assets
 const DefaultIcon = L.icon({
@@ -102,31 +104,29 @@ export default function RegistrationMapPicker({
 
     const triggerReverseGeocode = useCallback(
         async (lat: number, lon: number) => {
-            const url = `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/geo/reverse-geocode?lat=${lat}&lon=${lon}`;
-
             // 🌟 1. FIX UNUSED 'setIsSearchingAddress': Turn spinner loading state ON
             setIsSearchingAddress(true);
 
             try {
-                const response = await fetch(url, {
-                    method: 'GET',
+                const { data } = await api.get('/geo/reverse-geocode', {
+                    params: { lat, lon },
                     headers: { 'Accept-Language': 'en' },
                 });
+                // Extract the descriptive address text from the backend proxy payload
+                const calculatedAddress = data.display_name || 'Unknown Location';
 
-                if (response.ok) {
-                    // 🌟 2. FIX UNUSED 'data': We read the JSON payload response here
-                    const data = await response.json();
-
-                    // Extract the descriptive address text from the backend proxy payload
-                    const calculatedAddress = data.display_name || 'Unknown Location';
-
-                    // 🌟 3. FIX UNUSED 'onLocationSelected': Pass the data back up to the registration form!
-                    onLocationSelected(lat, lon, calculatedAddress);
-                } else {
-                    console.error('Local proxy route rejected status:', response.status);
-                }
+                // 🌟 3. FIX UNUSED 'onLocationSelected': Pass the data back up to the registration form!
+                onLocationSelected(lat, lon, calculatedAddress);
             } catch (error) {
-                console.error('Geocoding stream network failure:', error);
+                if (axios.isAxiosError(error)) {
+                    console.error(
+                        'Geo proxy rejected request:',
+                        error.response?.status,
+                        error.response?.data?.error || error.message
+                    );
+                } else {
+                    console.error('Geocoding stream network failure:', error);
+                }
             } finally {
                 // 🌟 TURN SPINNER OFF: Always runs whether the fetch succeeds or crashes
                 setIsSearchingAddress(false);

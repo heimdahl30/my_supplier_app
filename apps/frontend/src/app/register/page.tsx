@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import dynamic from 'next/dynamic';
 import 'leaflet/dist/leaflet.css'; // 🌟 MUST IMPORT LEAFLET CSS STYLES TO PREVENT GRIDS FROM ALIGNMENT SPLITTING!
+import api from '@/services/api';
 
 // Force Next.js to render the map component exclusively on client-side browser runtime environments
 const RegistrationMapPicker = dynamic(() => import('@/components/RegistrationMapPicker'), {
@@ -154,22 +155,14 @@ const RegistrationPage = () => {
                 addressLabel: finalLabel, // Attaches your clean text nickname (e.g., "Sonu's Flat")
             };
 
-            const response = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/customers/signup`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(finalPayload),
-            });
-
-            const user = await response.json();
-
-            if (!response.ok) {
-                throw new Error(user.error || 'Registration failed.');
-            }
+            await api.post('/customers/signup', finalPayload);
 
             // Redirect to login page after successful registration
             router.push('/login');
         } catch (error: unknown) {
-            if (error instanceof Error) {
+            if (axios.isAxiosError(error)) {
+                setErrorMsg(error.response?.data?.error || error.message || 'Registration failed.');
+            } else if (error instanceof Error) {
                 setErrorMsg(error.message);
             } else {
                 setErrorMsg('An unexpected error occurred during registration.');

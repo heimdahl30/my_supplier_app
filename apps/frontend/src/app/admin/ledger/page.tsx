@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import api from '@/services/api';
+import axios from 'axios';
 
 interface CustomerAddresses {
     id: number;
@@ -95,19 +96,14 @@ export default function ManagerLedgerCockpit() {
             }
 
             async function fetchMasterLedger() {
+                setErrorMsg(null);
                 try {
-                    const res = await fetch(
-                        `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}/api/v1/admin/orders/ledger-master`,
-                        {
-                            method: 'GET',
-                            credentials: 'include',
-                        }
-                    );
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.error || 'Fetch failure.');
+                    const { data } = await api.get('/admin/orders/ledger-master');
                     setPayload(data);
                 } catch (err) {
-                    if (err instanceof Error) {
+                    if (axios.isAxiosError(err)) {
+                        setErrorMsg(err.response?.data?.error || err.message);
+                    } else if (err instanceof Error) {
                         setErrorMsg(err.message);
                     } else {
                         setErrorMsg('Unknown error occurred while fetching ledger data.');
