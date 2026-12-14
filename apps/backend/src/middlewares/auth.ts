@@ -18,7 +18,7 @@ const authenticateToken = (req: Request, res: Response, next: NextFunction) => {
         next();
     } catch (error) {
         console.error('Token verification failed:', error);
-        res.status(403).json({ error: 'Invalid token.' });
+        res.status(401).json({ error: 'Invalid token.' });
     }
 };
 
