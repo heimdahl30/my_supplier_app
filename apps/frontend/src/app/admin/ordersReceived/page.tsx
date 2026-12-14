@@ -21,6 +21,7 @@ interface Orders {
     customer: Customer;
     totalPrice: number;
     deliveryNotes: string;
+    deliveryAddressLine: string;
     status: string;
     deliveryPartnerId: number | null;
     orderDate: string;
@@ -259,9 +260,11 @@ const OrdersReceived = () => {
                                         {/* Physical Delivery Address Column */}
                                         <td
                                             className="p-4 max-w-xs truncate"
-                                            title={order.customer.address}
+                                            title={
+                                                order.deliveryAddressLine || 'No address provided'
+                                            }
                                         >
-                                            {order.customer.address}
+                                            {order.deliveryAddressLine || 'No address provided'}
                                         </td>
 
                                         {/* Special Dispatch Delivery Notes Column */}
