@@ -95,7 +95,10 @@ export default function ManagerLedgerCockpit() {
                 return;
             }
 
-            async function fetchMasterLedger() {
+            async function fetchMasterLedger(isBackgroundPoll = false) {
+                if (!isBackgroundPoll) {
+                    setIsNetworkLoading(true);
+                }
                 setErrorMsg(null);
                 try {
                     const { data } = await api.get('/admin/orders/ledger-master');
@@ -109,10 +112,18 @@ export default function ManagerLedgerCockpit() {
                         setErrorMsg('Unknown error occurred while fetching ledger data.');
                     }
                 } finally {
-                    setIsNetworkLoading(false);
+                    if (!isBackgroundPoll) {
+                        setIsNetworkLoading(false);
+                    }
                 }
             }
-            fetchMasterLedger();
+            fetchMasterLedger(false);
+            // Silently sync KPI cards & order stage tabs every 30 seconds (zero flicker)
+            const heartbeatTimer = setInterval(() => {
+                fetchMasterLedger(true);
+            }, 30000);
+
+            return () => clearInterval(heartbeatTimer);
         }
     }, [isLoading, isAuthenticated, user, router]);
 
