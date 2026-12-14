@@ -503,12 +503,7 @@ export default function CustomerOrdersPage() {
                                     // 📡 POST DOWN THE WIRE: Set headers explicitly to multipart formatting rules
                                     const response = await api.post(
                                         `/orders/${activeRefundOrderId}/request-refund`,
-                                        packageData,
-                                        {
-                                            headers: {
-                                                'Content-Type': 'multipart/form-data',
-                                            },
-                                        }
+                                        packageData
                                     );
 
                                     alert(
