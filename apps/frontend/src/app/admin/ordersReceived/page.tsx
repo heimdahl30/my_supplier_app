@@ -96,8 +96,12 @@ const OrdersReceived = () => {
     };
 
     useEffect(() => {
-        const loadFreshOrders = async () => {
-            setIsTableLoading(true); // Turn on table shimmer skeleton rows right before fetch starts
+        const loadFreshOrders = async (isBackgroundPoll = false) => {
+            // Only show full table skeleton on initial load or manual refresh—not silent 30s polls!
+            if (!isBackgroundPoll) {
+                setIsTableLoading(true);
+            }
+            setErrorMsg(null);
             try {
                 const { data } = await api.get('/admin/orders/packing');
                 console.log(data);
@@ -109,16 +113,18 @@ const OrdersReceived = () => {
                     : 'Failed to fetch packing orders.';
                 setErrorMsg(message);
             } finally {
-                setIsTableLoading(false);
+                if (!isBackgroundPoll) {
+                    setIsTableLoading(false);
+                }
             }
         };
 
-        loadFreshOrders();
+        loadFreshOrders(false);
 
         // 3. ⏱️ THE HEARTBEAT: Run the fetch operation automatically every 30 seconds
         const heartbeatTimer = setInterval(() => {
             console.log('Polling background heartbeat triggered for fresh orders...');
-            loadFreshOrders();
+            loadFreshOrders(true);
         }, 30000); // 30,000 milliseconds = 30 seconds
 
         // 4. CRUCIAL CLEANUP: Stops the timer if the manager clicks away to another page!
