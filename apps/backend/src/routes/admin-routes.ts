@@ -454,27 +454,15 @@ adminRouter.get('/orders/delivered', authenticateToken, async (req, res) => {
     }
 
     try {
-        const twentyFourHoursAgo = new Date();
-        twentyFourHoursAgo.setHours(twentyFourHoursAgo.getHours() - 24);
-
         // 🛡️ ULTRA-FAST GEOMETRIC SEARCH: Pulls ONLY this driver's specific delivered rows! [I13, I20]
         const driverDeliveredRaw = await db.query.orders.findMany({
-            where: (orders, { and, eq, or, gte }) =>
-                and(
-                    eq(orders.status, 'Delivered'),
-                    eq(orders.deliveryPartnerId, Number(user.id)),
-                    or(
-                        eq(orders.payoutStatus, 'Unpaid'),
-                        and(
-                            eq(orders.payoutStatus, 'Paid'),
-                            gte(orders.payoutAt, twentyFourHoursAgo)
-                        )
-                    )
-                ),
+            where: (orders, { and, eq }) =>
+                and(eq(orders.status, 'Delivered'), eq(orders.deliveryPartnerId, Number(user.id))),
+            orderBy: (orders, { desc }) => [desc(orders.deliveredAt)],
             with: {
                 customer: {
                     columns: {
-                        passwordHash: false, // Security Sanitation: Never leak hashes! [I13]
+                        passwordHash: false,
                     },
                 },
             },
@@ -486,6 +474,7 @@ adminRouter.get('/orders/delivered', authenticateToken, async (req, res) => {
             status: order.status,
             totalPrice: order.totalPrice,
             deliveryNotes: order.deliveryNotes,
+            deliveryAddressLine: order.deliveryAddressLine,
             timeline: {
                 claimedAt: order.claimedAt,
                 deliveredAt: order.deliveredAt,
