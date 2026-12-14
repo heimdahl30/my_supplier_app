@@ -901,7 +901,7 @@ export default function ManagerLedgerCockpit() {
                                                                                     src={
                                                                                         resolvedUrl
                                                                                     }
-                                                                                    alt={`Evidence image ${idx + 1}`}
+                                                                                    alt="Evidence image"
                                                                                     fill
                                                                                     sizes="40px"
                                                                                     unoptimized
