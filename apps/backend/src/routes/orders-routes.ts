@@ -37,7 +37,7 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({
-    storage,
+    storage: multer.memoryStorage(),
     limits: { fileSize: 15 * 1024 * 1024 }, // Safety cap: 5MB maximum file size limit
     fileFilter: (req, file, cb) => {
         if (file.mimetype.startsWith('image/')) {
@@ -262,7 +262,7 @@ ordersRouter.post(
             // Read out the filenames uploaded by Multer, converting them into public browser URLs
             const uploadedFiles = (req.files as Express.Multer.File[]) || [];
             const imagePublicUrls = uploadedFiles.map(
-                (file) => `/uploads/refunds/${file.filename}`
+                (file) => `data:${file.mimetype};base64,${file.buffer.toString('base64')}`
             );
 
             const serverTime = new Date();

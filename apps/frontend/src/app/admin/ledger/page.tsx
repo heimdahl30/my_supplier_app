@@ -88,6 +88,8 @@ export default function ManagerLedgerCockpit() {
     const [currentPage, setCurrentPage] = useState<number>(1);
     const itemsPerPage = 10; // Hard ceiling to keep rendering speeds maximum [I13]
 
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
+
     useEffect(() => {
         if (!isLoading) {
             if (!isAuthenticated || !user || user.subRole !== 'manager') {
@@ -872,27 +874,42 @@ export default function ManagerLedgerCockpit() {
                                                                     (
                                                                         imageUrl: string,
                                                                         idx: number
-                                                                    ) => (
-                                                                        <a
-                                                                            key={idx}
-                                                                            href={`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}${imageUrl}`}
-                                                                            target="_blank"
-                                                                            rel="noopener noreferrer"
-                                                                            className="w-10 h-10 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden hover:border-amber-500 transition-colors flex items-center justify-center group flex-shrink-0 cursor-pointer relative"
-                                                                        >
-                                                                            <div className="absolute inset-0 flex items-center justify-center text-slate-700 text-xs font-sans font-bold select-none group-hover:text-slate-500 transition-colors">
-                                                                                🖼️
-                                                                            </div>
-                                                                            <Image
-                                                                                src={`${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}${imageUrl}`}
-                                                                                alt="Evidence image"
-                                                                                fill // ✅ Tells Next.js to fill up the parent 10x10 anchor button container automatically
-                                                                                sizes="40px" // Tells the engine the explicit width scaling bounds to compress network payloads
-                                                                                unoptimized
-                                                                                className="object-cover group-hover:scale-105 transition duration-300 relative z-10"
-                                                                            />
-                                                                        </a>
-                                                                    )
+                                                                    ) => {
+                                                                        const resolvedUrl =
+                                                                            imageUrl.startsWith(
+                                                                                'data:'
+                                                                            )
+                                                                                ? imageUrl
+                                                                                : `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}${imageUrl}`;
+
+                                                                        return (
+                                                                            <button
+                                                                                key={idx}
+                                                                                type="button"
+                                                                                onClick={() =>
+                                                                                    setPreviewImage(
+                                                                                        resolvedUrl
+                                                                                    )
+                                                                                }
+                                                                                className="w-10 h-10 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden hover:border-amber-500 transition-colors flex items-center justify-center group flex-shrink-0 cursor-pointer relative"
+                                                                                title="Click to view full evidence photo"
+                                                                            >
+                                                                                <div className="absolute inset-0 flex items-center justify-center text-slate-700 text-xs font-sans font-bold select-none group-hover:text-slate-500 transition-colors">
+                                                                                    🖼️
+                                                                                </div>
+                                                                                <Image
+                                                                                    src={
+                                                                                        resolvedUrl
+                                                                                    }
+                                                                                    alt={`Evidence image ${idx + 1}`}
+                                                                                    fill
+                                                                                    sizes="40px"
+                                                                                    unoptimized
+                                                                                    className="object-cover group-hover:scale-105 transition duration-300 relative z-10"
+                                                                                />
+                                                                            </button>
+                                                                        );
+                                                                    }
                                                                 )}
                                                             </div>
                                                         ) : (
@@ -1198,6 +1215,34 @@ export default function ManagerLedgerCockpit() {
                     )}
                 </div>
             </div>
+            {/* 📸 FULL-SCREEN DISPUTE EVIDENCE LIGHTBOX MODAL */}
+            {previewImage && (
+                <div
+                    onClick={() => setPreviewImage(null)}
+                    className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="relative max-w-3xl max-h-[85vh]"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setPreviewImage(null)}
+                            className="absolute -top-10 right-0 text-white text-sm font-bold bg-slate-800 px-3 py-1 rounded-lg hover:bg-slate-700"
+                        >
+                            ✕ Close
+                        </button>
+                        <Image
+                            src={previewImage}
+                            alt="Full Dispute Evidence"
+                            width={1200}
+                            height={900}
+                            unoptimized
+                            className="max-h-[85vh] w-auto max-w-full rounded-2xl border border-slate-700 object-contain shadow-2xl"
+                        />
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
