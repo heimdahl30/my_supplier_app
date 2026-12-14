@@ -14,6 +14,7 @@ export const publicCatalogLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute window
     max: 60, // Limit each IP to 60 requests per minute
     message: { error: 'Too many search requests. Please slow down.' },
+    skip: (req, res) => process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development',
     standardHeaders: true, // Return rate limit info in the 'RateLimit-*' headers
     legacyHeaders: false, // Disable the 'X-RateLimit-*' headers
     store: new RedisStore({
@@ -42,6 +43,7 @@ export const tokenRefreshLimiter = rateLimit({
     windowMs: 5 * 60 * 1000, // 5 minute window
     max: 30, // Allows up to 30 refreshes per 5 minutes (Safe for multi-tab users)
     message: { error: 'Too many session renewal attempts. Please log in again.' },
+    skip: (req, res) => process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development',
     standardHeaders: true,
     legacyHeaders: false,
     store: new RedisStore({
@@ -54,6 +56,7 @@ export const adminWorkspaceLimiter = rateLimit({
     windowMs: 1 * 60 * 1000, // 1 minute window
     max: 120, // Allows up to 120 internal network hits per minute per staff IP
     message: { error: 'Too many dashboard requests. Control panel locked momentarily.' },
+    skip: (req, res) => process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development',
     standardHeaders: true,
     legacyHeaders: false,
     store: new RedisStore({
