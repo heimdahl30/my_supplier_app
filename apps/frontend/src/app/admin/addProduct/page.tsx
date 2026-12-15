@@ -12,7 +12,7 @@ import axios from 'axios';
 // 🛡️ 1. SECURING DATA SCHEMAS CONTRACT VIA ZOD
 const productFormSchema = z.object({
     name: z.string().min(2, { message: 'Product name must be at least 2 characters.' }),
-    category: z.enum(['produce', 'dairy', 'bakery'], {
+    category: z.enum(['produce', 'dairy', 'bakery', 'confectionery'], {
         message: 'Please select a valid grocery category.',
     }),
     price: z
@@ -204,6 +204,7 @@ export default function AdminAddProductPage() {
                             <option value="produce">Produce (Vegetables/Fruits)</option>
                             <option value="dairy">Dairy (Milk Products)</option>
                             <option value="bakery">Bakery (Bread/Grains)</option>
+                            <option value="confectionery">Sweet treats (Sweets)</option>
                         </select>
                         {errors.category && (
                             <p className="text-red-400 text-xs mt-1 ml-1">

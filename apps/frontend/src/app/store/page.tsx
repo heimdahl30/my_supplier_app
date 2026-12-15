@@ -7,7 +7,7 @@ import Link from 'next/link';
 import api from '@/services/api';
 import axios from 'axios';
 
-type Category = 'produce' | 'dairy' | 'bakery' | 'fallback';
+type Category = 'produce' | 'dairy' | 'bakery' | 'confectionery' | 'fallback';
 
 // 🎨 1. THE DESIGN THEME DICTIONARY LOOKUP (Write it right here outside the function!)
 const CATEGORY_THEMES: Record<
@@ -43,6 +43,14 @@ const CATEGORY_THEMES: Record<
         borderTheme: 'border-amber-100',
         hoverBg: 'hover:bg-amber-50/50',
         emoji: '🍞',
+        unit: 'pc',
+    },
+    confectionery: {
+        bg: 'bg-rose-50',
+        textTheme: 'text-rose-600',
+        borderTheme: 'border-rose-100',
+        hoverBg: 'hover:bg-rose-50/50',
+        emoji: '🍰',
         unit: 'pc',
     },
     fallback: {
@@ -413,7 +421,7 @@ export default function GroceryStorefront() {
 
                 {/* 🏷️ THE INTERACTIVE CATEGORY FILTER PERIMETER GATES */}
                 <div className="flex items-center space-x-2 mt-8 overflow-x-auto pb-2 border-b border-slate-200">
-                    {['all', 'produce', 'dairy', 'bakery'].map((cat) => (
+                    {['all', 'produce', 'dairy', 'bakery', 'confectionery'].map((cat) => (
                         <button
                             key={cat}
                             onClick={() => setSelectedCategory(cat)}
