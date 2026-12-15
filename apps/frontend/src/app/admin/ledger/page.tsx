@@ -7,6 +7,13 @@ import Image from 'next/image';
 import api from '@/services/api';
 import axios from 'axios';
 
+interface DisputeAITriage {
+    verdict: string;
+    confidence: string;
+    visualFindings: string;
+    recommendedAction: string;
+}
+
 interface CustomerAddresses {
     id: number;
     customerId: number;
@@ -89,6 +96,24 @@ export default function ManagerLedgerCockpit() {
     const itemsPerPage = 10; // Hard ceiling to keep rendering speeds maximum [I13]
 
     const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+    const [triagingOrderId, setTriagingOrderId] = useState<number | null>(null);
+    const [triageResults, setTriageResults] = useState<Record<number, DisputeAITriage>>({});
+
+    const handleRunAITriage = async (orderId: number) => {
+        setTriagingOrderId(orderId);
+        try {
+            const { data } = await api.post('/ai/triage-dispute', { orderId });
+            setTriageResults((prev) => ({ ...prev, [orderId]: data }));
+        } catch (err) {
+            const msg = axios.isAxiosError(err)
+                ? err.response?.data?.error || err.message
+                : 'AI Vision Triage failed.';
+            alert(msg);
+        } finally {
+            setTriagingOrderId(null);
+        }
+    };
 
     useEffect(() => {
         if (!isLoading) {
@@ -1010,42 +1035,107 @@ export default function ManagerLedgerCockpit() {
                                                     <div className="flex items-center justify-center gap-2">
                                                         {currentTableLayout === 'billing' ? (
                                                             order.refundStatus === 'Requested' ? (
-                                                                <>
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            handleResolveRefundTicket(
-                                                                                order.id,
-                                                                                'APPROVED',
-                                                                                order.totalPrice
-                                                                            )
-                                                                        }
-                                                                        disabled={
-                                                                            isResolvingId !== null
-                                                                        }
-                                                                        className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-40 transition"
-                                                                    >
-                                                                        {isResolvingId === order.id
-                                                                            ? '...'
-                                                                            : '✓ Approve'}
-                                                                    </button>
-                                                                    <button
-                                                                        onClick={() =>
-                                                                            handleResolveRefundTicket(
-                                                                                order.id,
-                                                                                'REJECT',
-                                                                                order.totalPrice
-                                                                            )
-                                                                        }
-                                                                        disabled={
-                                                                            isResolvingId !== null
-                                                                        }
-                                                                        className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-red-600 text-white hover:bg-red-500 disabled:opacity-40 transition"
-                                                                    >
-                                                                        {isResolvingId === order.id
-                                                                            ? '...'
-                                                                            : '✕ Reject'}{' '}
-                                                                    </button>
-                                                                </>
+                                                                <div className="flex flex-col items-center gap-2">
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                handleRunAITriage(
+                                                                                    order.id
+                                                                                )
+                                                                            }
+                                                                            disabled={
+                                                                                triagingOrderId ===
+                                                                                order.id
+                                                                            }
+                                                                            className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/30 disabled:opacity-40 transition"
+                                                                            title="Run Gemini Vision audit on customer photo & complaint"
+                                                                        >
+                                                                            {triagingOrderId ===
+                                                                            order.id
+                                                                                ? '✨ Auditing...'
+                                                                                : '✨ AI Audit'}
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() =>
+                                                                                handleResolveRefundTicket(
+                                                                                    order.id,
+                                                                                    'APPROVED',
+                                                                                    order.totalPrice
+                                                                                )
+                                                                            }
+                                                                            disabled={
+                                                                                isResolvingId !==
+                                                                                null
+                                                                            }
+                                                                            className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-40 transition"
+                                                                        >
+                                                                            {isResolvingId ===
+                                                                            order.id
+                                                                                ? '...'
+                                                                                : '✓ Approve'}
+                                                                        </button>
+                                                                        <button
+                                                                            onClick={() =>
+                                                                                handleResolveRefundTicket(
+                                                                                    order.id,
+                                                                                    'REJECT',
+                                                                                    order.totalPrice
+                                                                                )
+                                                                            }
+                                                                            disabled={
+                                                                                isResolvingId !==
+                                                                                null
+                                                                            }
+                                                                            className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-red-600 text-white hover:bg-red-500 disabled:opacity-40 transition"
+                                                                        >
+                                                                            {isResolvingId ===
+                                                                            order.id
+                                                                                ? '...'
+                                                                                : '✕ Reject'}
+                                                                        </button>
+                                                                    </div>
+
+                                                                    {/* 🤖 INLINE GEMINI VISION AUDIT RESULT */}
+                                                                    {triageResults[order.id] && (
+                                                                        <div className="mt-1 p-2.5 rounded-xl bg-slate-950/90 border border-indigo-500/30 text-left max-w-[260px] space-y-1">
+                                                                            <div className="flex items-center justify-between gap-2">
+                                                                                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-300">
+                                                                                    🤖{' '}
+                                                                                    {
+                                                                                        triageResults[
+                                                                                            order.id
+                                                                                        ].verdict
+                                                                                    }
+                                                                                </span>
+                                                                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-200">
+                                                                                    {
+                                                                                        triageResults[
+                                                                                            order.id
+                                                                                        ].confidence
+                                                                                    }{' '}
+                                                                                    Conf.
+                                                                                </span>
+                                                                            </div>
+                                                                            <p className="text-[11px] text-slate-300 leading-snug">
+                                                                                {
+                                                                                    triageResults[
+                                                                                        order.id
+                                                                                    ].visualFindings
+                                                                                }
+                                                                            </p>
+                                                                            <p className="text-[10px] text-slate-400 italic leading-snug">
+                                                                                💡{' '}
+                                                                                {
+                                                                                    triageResults[
+                                                                                        order.id
+                                                                                    ]
+                                                                                        .recommendedAction
+                                                                                }
+                                                                            </p>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
                                                             ) : (
                                                                 <span className="text-[10px] font-mono text-slate-500 italic">
                                                                     Ticket Settled

@@ -100,6 +100,21 @@ interface Product {
     type: string;
 }
 
+interface AISuggestedItem {
+    productId: number;
+    name: string;
+    category: string;
+    pricePerKg: number;
+    quantity: number;
+    reason: string;
+}
+
+interface SmartBasketResult {
+    summary: string;
+    items: AISuggestedItem[];
+    totalEstimatedPrice: number;
+}
+
 export default function GroceryStorefront() {
     const [selectedCategory, setSelectedCategory] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -112,6 +127,49 @@ export default function GroceryStorefront() {
     const [products, setProducts] = useState<Product[]>([]);
 
     const [catalogError, setCatalogError] = useState<string | null>(null);
+
+    const [aiPrompt, setAiPrompt] = useState('');
+    const [isGeneratingBasket, setIsGeneratingBasket] = useState(false);
+    const [aiError, setAiError] = useState<string | null>(null);
+    const [aiResult, setAiResult] = useState<SmartBasketResult | null>(null);
+
+    const handleGenerateSmartBasket = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!aiPrompt.trim()) return;
+
+        setIsGeneratingBasket(true);
+        setAiError(null);
+        try {
+            const { data } = await api.post('/ai/smart-basket', { prompt: aiPrompt.trim() });
+            setAiResult(data);
+        } catch (err) {
+            const message = axios.isAxiosError(err)
+                ? err.response?.data?.error || err.message
+                : 'Unable to generate Smart Basket right now.';
+            setAiError(message);
+        } finally {
+            setIsGeneratingBasket(false);
+        }
+    };
+
+    const handleAddSmartBasketToCart = () => {
+        if (!aiResult || aiResult.items.length === 0) return;
+
+        if (!isAuthenticated) {
+            setShowAuthGateModal(true);
+            return;
+        }
+
+        for (const item of aiResult.items) {
+            for (let i = 0; i < item.quantity; i++) {
+                incrementQuantity(String(item.productId));
+            }
+        }
+
+        setAiResult(null);
+        setAiPrompt('');
+        setIsCartOpen(true);
+    };
 
     // 🌟 THE ENTERPRISE STATE MAP SINGLETON
     const {
@@ -218,23 +276,22 @@ export default function GroceryStorefront() {
                             {user && user.role ? (
                                 <div className="flex items-center space-x-4">
                                     {/* 🛒 CUSTOMER VIEW LINKS */}
-                                    {user.role === 'customer' && !user.subRole && (
-                                        <>
-                                            <Link
-                                                href="/profile"
-                                                className="text-slate-500 hover:text-emerald-600 transition normal-case"
-                                            >
-                                                My Profile
-                                            </Link>
-                                            <span className="text-slate-200">|</span>
-                                            <Link
-                                                href="/orderHistory"
-                                                className="text-slate-500 hover:text-emerald-600 transition normal-case"
-                                            >
-                                                Order History
-                                            </Link>
-                                        </>
-                                    )}
+
+                                    <>
+                                        <Link
+                                            href="/profile"
+                                            className="text-slate-500 hover:text-emerald-600 transition normal-case"
+                                        >
+                                            My Profile
+                                        </Link>
+                                        <span className="text-slate-200">|</span>
+                                        <Link
+                                            href="/orderHistory"
+                                            className="text-slate-500 hover:text-emerald-600 transition normal-case"
+                                        >
+                                            Order History
+                                        </Link>
+                                    </>
 
                                     {/* 👑 STAFF CROSS-OVER BUTTON: If a manager/driver is browsing the store, give them a shortcut right back to work! */}
                                     {user.role === 'admin' && (
@@ -383,6 +440,110 @@ export default function GroceryStorefront() {
                     </button>
                 </div>
             )}
+
+            {/* ✨ AI SMART BASKET ASSISTANT */}
+            <div className="mt-6 rounded-3xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/90 p-5 shadow-sm">
+                <form
+                    onSubmit={handleGenerateSmartBasket}
+                    className="flex flex-col sm:flex-row sm:items-center gap-3"
+                >
+                    <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1.5">
+                            <span className="text-xs font-black uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                                ✨ AI Smart Basket
+                            </span>
+                            <span className="text-xs text-slate-500">
+                                Describe a meal, diet, or budget — Gemini builds your cart from live
+                                stock
+                            </span>
+                        </div>
+                        <input
+                            type="text"
+                            value={aiPrompt}
+                            onChange={(e) => setAiPrompt(e.target.value)}
+                            placeholder='e.g., "Fresh salad & breakfast items under ₹400" or "Fruit basket for 4"'
+                            className="w-full px-4 py-2.5 text-sm bg-white border border-slate-200 rounded-2xl focus:outline-none focus:border-emerald-500 text-slate-800 placeholder-slate-400 shadow-sm"
+                        />
+                    </div>
+                    <button
+                        type="submit"
+                        disabled={isGeneratingBasket || !aiPrompt.trim()}
+                        className="sm:self-end px-5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider hover:bg-emerald-700 disabled:opacity-50 transition shadow-sm active:scale-95 whitespace-nowrap"
+                    >
+                        {isGeneratingBasket ? '✨ Curating...' : '✨ Build Basket'}
+                    </button>
+                </form>
+
+                {aiError && <p className="mt-3 text-xs font-semibold text-red-600">⚠️ {aiError}</p>}
+
+                {aiResult && (
+                    <div className="mt-4 pt-4 border-t border-emerald-100 animate-fadeIn">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                            <p className="text-xs font-medium text-slate-700">
+                                💡 {aiResult.summary}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => setAiResult(null)}
+                                className="text-xs text-slate-400 hover:text-slate-600 font-bold self-end sm:self-auto"
+                            >
+                                ✕ Dismiss
+                            </button>
+                        </div>
+
+                        {aiResult.items.length === 0 ? (
+                            <p className="text-xs text-slate-500 italic">
+                                No matching in-stock items found for that request. Try another
+                                prompt!
+                            </p>
+                        ) : (
+                            <>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    {aiResult.items.map((item) => (
+                                        <div
+                                            key={item.productId}
+                                            className="p-3 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between"
+                                        >
+                                            <div>
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-bold text-slate-900">
+                                                        {item.name}
+                                                    </span>
+                                                    <span className="text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                                        ×{item.quantity}
+                                                    </span>
+                                                </div>
+                                                <p className="text-[11px] text-slate-500 mt-1">
+                                                    {item.reason}
+                                                </p>
+                                            </div>
+                                            <div className="mt-2 text-xs font-bold text-slate-800">
+                                                ₹{(item.pricePerKg * item.quantity).toFixed(2)}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="mt-4 flex items-center justify-between">
+                                    <span className="text-xs font-bold text-slate-700">
+                                        Estimated Bundle Total:{' '}
+                                        <span className="text-sm font-black text-emerald-700">
+                                            ₹{aiResult.totalEstimatedPrice.toFixed(2)}
+                                        </span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handleAddSmartBasketToCart}
+                                        className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-wider hover:bg-slate-800 transition active:scale-95 shadow-sm"
+                                    >
+                                        🛒 Add All to Basket
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                )}
+            </div>
 
             {/* 📦 AUTOMATED DATABASE REPETITION GRID */}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 mt-8">
