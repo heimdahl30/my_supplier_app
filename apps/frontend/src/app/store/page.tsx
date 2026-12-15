@@ -284,7 +284,10 @@ export default function GroceryStorefront() {
                             {user && user.role ? (
                                 <div className="flex items-center space-x-4">
                                     {/* 🛒 CUSTOMER VIEW LINKS */}
-
+                                    <span className="text-slate-700 font-extrabold normal-case bg-slate-100 px-2.5 py-1 rounded-lg">
+                                        👋 Hi, {user.name || 'Shopper'}
+                                    </span>
+                                    <span className="text-slate-200">|</span>
                                     <>
                                         <Link
                                             href="/profile"

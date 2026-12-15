@@ -63,19 +63,23 @@ export default function CustomerOrdersPage() {
             }, 0);
             return;
         }
-        const fetchAccountData = async () => {
-            setIsLoading(true);
+        const fetchAccountData = async (isBackgroundRefresh = false) => {
+            if (!isBackgroundRefresh) {
+                setIsLoading(true);
+            }
             try {
                 const response = await api.get('/orders/myHistory');
                 setOrders(response.data); // Directly updates table state rows!
             } catch (err) {
                 console.error('Failed to read user account ledger rows:', err);
             } finally {
-                setIsLoading(false);
+                if (!isBackgroundRefresh) {
+                    setIsLoading(false);
+                }
             }
         };
 
-        fetchAccountData();
+        fetchAccountData(false);
 
         const socketInstance = io(
             `${process.env.NEXT_PUBLIC_BACKEND_URL || `${process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000'}`}`,
@@ -93,16 +97,19 @@ export default function CustomerOrdersPage() {
             console.log(
                 '⚡ Change detected on server ledger records! Synchronizing UI components...'
             );
-            fetchAccountData();
+            fetchAccountData(true);
         });
+
+        const fallbackTimer = setInterval(() => {
+            fetchAccountData(true);
+        }, 30000);
 
         // 3. Clear memory handles cleanly when the tab session drops out [1.13]
         return () => {
-            if (socketInstance) {
-                socketInstance.off('connect');
-                socketInstance.off('order_list_updated');
-                socketInstance.disconnect();
-            }
+            clearInterval(fallbackTimer);
+            socketInstance.off('connect');
+            socketInstance.off('order_list_updated');
+            socketInstance.disconnect();
         };
     }, [isAuthenticated, user?.id]);
 

@@ -3,7 +3,7 @@ import db from '../db/db.ts';
 import { products, orders, customers } from '../db/schema.ts';
 import authenticateToken from '../middlewares/auth.ts';
 import requireAdmin from '../middlewares/admin.ts';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { adminWorkspaceLimiter } from '../middlewares/rateLimiter.ts';
 import redisClient from '../db/redis.ts';
 import Razorpay from 'razorpay';

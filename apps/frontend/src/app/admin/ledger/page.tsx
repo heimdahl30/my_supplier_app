@@ -743,9 +743,11 @@ export default function ManagerLedgerCockpit() {
                                 setCurrentPage(1);
                             }}
                             className={`w-full mt-2 p-2 rounded-xl border text-center transition flex items-center justify-between px-3 ${
-                                activeTab === 'billing-tickets'
+                                payload.pendingRefundCount > 0
                                     ? 'bg-red-600 text-white border-red-500 shadow-lg shadow-red-900/30'
-                                    : 'border-slate-800 hover:border-slate-700 bg-slate-950/40 text-slate-400 hover:text-slate-300'
+                                    : activeTab === 'billing-tickets'
+                                      ? 'bg-slate-800 text-white border-slate-600 shadow-md'
+                                      : 'border-slate-800 hover:border-slate-700 bg-slate-950/40 text-slate-400 hover:text-slate-300'
                             }`}
                         >
                             <span className="text-[10px] font-black uppercase tracking-wider">
