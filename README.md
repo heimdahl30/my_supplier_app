@@ -1,5 +1,6 @@
 # 🛒 MyStore — Enterprise Full-Stack Grocery Supply Platform
 
+[![AI: Google Gemini API](https://img.shields.io/badge/AI-Google%20Gemini%20API-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev)
 ![CI/CD Pipeline](https://github.com/heimdahl30/my_supplier_app/actions/workflows/ci-cd.yml/badge.svg)
 [![Monorepo: Turborepo](https://img.shields.io/badge/Monorepo-Turborepo-EF4444?style=flat&logo=turborepo)](https://turbo.build)
 [![Frontend: Next.js 15](https://img.shields.io/badge/Frontend-Next.js%2015-000000?style=flat&logo=next.js)](https://nextjs.org)
@@ -32,6 +33,7 @@ The core logic, relational engines, transaction schemas, and integration testing
 - **[🟢 DONE] Phase 3: Comprehensive End-to-End (E2E) Test Coverage.** Full 8-phase browser simulation suite via Playwright alongside Vitest frontend unit tests and Supertest backend integration tests.
 - **[🟢 DONE] Phase 4: CI/CD Pipeline Automation.** Multi-job GitHub Actions workflow provisioning ephemeral PostgreSQL & Redis containers, validating production builds, and gating deployments on green tests.
 - **[🟢 DONE] Phase 5: Production Cloud Deployment.** Deployed live across Vercel (Next.js Edge), Render (Express + Socket.IO), Neon Serverless PostgreSQL, and Upstash TLS Redis with test-gated webhook CD.
+- **[🟢 DONE] Phase 6: Applied Generative AI Workflows.** Integrated **Gemini 3.5 Flash-Lite** (`@google/genai`) with **Structured JSON Outputs (`responseSchema`)** for database-grounded **AI Smart Basket** curation and **Multimodal Vision Dispute Triage** in the Executive Master Ledger.
 
 ---
 
@@ -158,6 +160,13 @@ The application intentionally selects **PostgreSQL** over NoSQL alternatives (li
 - **Complex Relational Joining Engines:** Operational dashboards frequently execute heavy relational query joins across customers, products, dispatch records, and driver sub-accounts. PostgreSQL's sophisticated query optimizer maps these requests using indexed scan arrays, outperforming the expensive aggregate pipelines required by document-based databases.
 - **Strict Schema Type Integrity:** Relational schema enforcements guarantee that empty string parameters, unexpected datatypes, or malformed payloads are immediately blocked before writing to disk, establishing complete runtime reliability.
 
+### 12. Applied AI Workflows: Grounded Cart Curation & Multimodal Vision Triage
+
+Rather than using unconstrained conversational chatbots, the platform embeds **Gemini 3.5 Flash-Lite** (`@google/genai`) directly into operational business workflows using strict JSON Schema enforcement (`responseSchema`):
+
+- **Database-Grounded AI Smart Basket (`POST /api/v1/ai/smart-basket`):** Translates natural-language shopper prompts (e.g., _"Healthy breakfast items under ₹300"_) into a validated shopping cart. The Express backend queries live in-stock products from PostgreSQL first, injects that compact catalog as grounding context, enforces strict JSON output types, caps quantities against real inventory stock, and hydrates the user's cart in one click.
+- **Multimodal Vision Dispute Triage (`POST /api/v1/ai/triage-dispute`):** Automates quality auditing for store managers inside the Master Ledger. When a customer files a refund claim with Base64 photographic evidence, Gemini inspects both the image buffer (`inlineData`) and written complaint alongside ordered line items to output a structured recommendation (`verdict`, `confidence`, `visualFindings`, and `recommendedAction`).
+
 ---
 
 ## 📂 Repository Structure
@@ -177,7 +186,7 @@ my-supply-app-monorepo/
 │       │   ├── server.ts      # Production HTTP + WebSocket listener entrypoint
 │       │   ├── db/            # Drizzle ORM schema definitions, drivers, & connection pool
 │       │   ├── middlewares/   # JWT cookie auth guards, role checks, & Redis rate limiters
-│       │   └── routes/        # Auth, Orders (FOR UPDATE locking), Razorpay webhooks, & Admin
+│       │   └── routes/        # Auth, Orders (FOR UPDATE locking), Razorpay webhooks, Gemini AI & Admin
 │       └── tests/             # Supertest + node:test backend integration suites
 ├── e2e/                       # 8-phase full-stack Playwright E2E test suite
 ├── playwright.config.ts       # Playwright orchestration config
