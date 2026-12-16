@@ -7,6 +7,7 @@ import { eq, and } from 'drizzle-orm';
 import { adminWorkspaceLimiter } from '../middlewares/rateLimiter.ts';
 import redisClient from '../db/redis.ts';
 import Razorpay from 'razorpay';
+import { io } from '../app.ts';
 
 const adminRouter = Router();
 adminRouter.use(adminWorkspaceLimiter);
@@ -824,6 +825,8 @@ adminRouter.post(
                         .json({ error: 'Failed to update refund status to Rejected.' });
                 }
 
+                io.to(`customer_${rejectedOrder.customerId}`).emit('order_list_updated');
+
                 return res.status(200).json({
                     updatedOrder: rejectedOrder,
                     message: 'Refund ticket turned down. Timeline closed.',
@@ -925,6 +928,8 @@ adminRouter.post(
                     .status(500)
                     .json({ error: 'Failed to update refund status to Approved.' });
             }
+
+            io.to(`customer_${approvedOrder.customerId}`).emit('order_list_updated');
 
             return res.status(200).json({
                 updatedOrder: approvedOrder,
