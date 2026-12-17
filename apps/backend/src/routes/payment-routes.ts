@@ -50,6 +50,7 @@ paymentsRouter.post('/verify-signature', async (req, res) => {
             .set({
                 status: 'Packing', // Pushes it directly into your warehouse incoming queue views!
                 billingStatus: 'Paid',
+                billingGatewayId: razorpayPaymentId,
             })
             .where(eq(orders.id, Number(orderId)));
 
