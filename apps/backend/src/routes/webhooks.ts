@@ -23,7 +23,7 @@ webhooksRouter.post('/', express.raw({ type: 'application/json' }), async (req, 
         return res.status(400).send('Invalid webhook signature token.');
     }
 
-    const { event, payload } = req.body;
+    const { event, payload } = JSON.parse(req.body.toString('utf8'));
 
     // 🟢 Event Catch: Razorpay confirms the customer's card was successfully charged
     if (event === 'order.paid') {
