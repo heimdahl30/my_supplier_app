@@ -15,6 +15,7 @@ An enterprise-grade, high-throughput full-stack grocery supply and real-time log
 
 ## 🌐 Live Production Deployment
 
+- **🎥 Video Walkthrough (4-Min End-to-End Demo):** [Watch on YouTube](https://youtu.be/Dc5zaNHMD_Y) _(Jump to `0:15` for AI Smart Basket or `3:12` for Gemini Vision Refund Audit)_
 - **Live Storefront (Vercel):** [https://my-supplier-app.vercel.app](https://my-supplier-app.vercel.app)
 - **Backend API & WebSocket Hub (Render):** [https://my-supplier-app.onrender.com](https://my-supplier-app.onrender.com)
 - **Cloud Data Infrastructure:** Neon Serverless PostgreSQL + Upstash TLS Redis
