@@ -141,7 +141,9 @@ export default function GroceryStorefront() {
     const [aiError, setAiError] = useState<string | null>(null);
     const [aiResult, setAiResult] = useState<SmartBasketResult | null>(null);
 
-    const handleGenerateSmartBasket = async (e: React.FormEvent) => {
+    /*
+    This handles JSON response and not stream; axios and JSON make it quite simple.
+    const handleGenerateSmartBasket = async (e: React.SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!aiPrompt.trim()) return;
 
@@ -152,8 +154,89 @@ export default function GroceryStorefront() {
             setAiResult(data);
         } catch (err) {
             const message = axios.isAxiosError(err)
-                ? err.response?.data?.error || err.message
+                ? (err.response?.data?.error || err.message)
                 : 'Unable to generate Smart Basket right now.';
+            setAiError(message);
+        } finally {
+            setIsGeneratingBasket(false);
+        }
+    };
+    */
+
+    const handleGenerateSmartBasket = async (e: React.SubmitEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        if (!aiPrompt.trim()) return;
+
+        setIsGeneratingBasket(true);
+        setAiError(null);
+        setAiResult(null);
+
+        try {
+            const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';
+            const response = await fetch(`${backendUrl}/api/v1/ai/smart-basket`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ prompt: aiPrompt.trim() }),
+            });
+
+            if (!response.ok || !response.body) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || 'Unable to generate Smart Basket right now.');
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const events = buffer.split('\n\n');
+                buffer = events.pop() || '';
+
+                for (const event of events) {
+                    if (!event.startsWith('data: ')) continue;
+                    const payload = event.slice(6).trim();
+                    if (payload === '[DONE]') break;
+
+                    const parsed = JSON.parse(payload);
+
+                    if (parsed.type === 'summary') {
+                        setAiResult({
+                            summary: parsed.summary,
+                            items: [],
+                            totalEstimatedPrice: 0,
+                        });
+                    } else if (parsed.type === 'item') {
+                        setAiResult((prev) => {
+                            const base = prev || {
+                                summary: 'Here are your suggested items:',
+                                items: [],
+                                totalEstimatedPrice: 0,
+                            };
+                            const updatedItems = [...base.items, parsed.item];
+                            const newTotal = Number(
+                                updatedItems
+                                    .reduce((sum, item) => sum + item.pricePerKg * item.quantity, 0)
+                                    .toFixed(2)
+                            );
+                            return {
+                                ...base,
+                                items: updatedItems,
+                                totalEstimatedPrice: newTotal,
+                            };
+                        });
+                    } else if (parsed.type === 'error') {
+                        throw new Error(parsed.error);
+                    }
+                }
+            }
+        } catch (err) {
+            const message =
+                err instanceof Error ? err.message : 'Unable to generate Smart Basket right now.';
             setAiError(message);
         } finally {
             setIsGeneratingBasket(false);
@@ -366,7 +449,7 @@ export default function GroceryStorefront() {
                 <div className="mt-6 w-full relative overflow-hidden rounded-3xl shadow-md">
                     {/* Master Slide Track wrapper */}
                     <div
-                        className={`w-full p-6 sm:p-8 bg-gradient-to-r ${OFFERS_CAROUSEL[activeSlide].gradient} text-white flex flex-col sm:flex-row sm:items-center sm:justify-between transition-all duration-500 ease-in-out`}
+                        className={`w-full p-6 sm:p-8 bg-linear-to-r ${OFFERS_CAROUSEL[activeSlide].gradient} text-white flex flex-col sm:flex-row sm:items-center sm:justify-between transition-all duration-500 ease-in-out`}
                     >
                         {/* Left side: Text Details Metadata Content */}
                         <div className="max-w-xl">
@@ -453,7 +536,7 @@ export default function GroceryStorefront() {
             )}
 
             {/* ✨ AI SMART BASKET ASSISTANT */}
-            <div className="mt-6 rounded-3xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/90 p-5 shadow-sm">
+            <div className="mt-6 rounded-3xl border border-emerald-200/80 bg-linear-to-r from-emerald-50/90 via-white to-teal-50/90 p-5 shadow-sm">
                 <form
                     onSubmit={handleGenerateSmartBasket}
                     className="flex flex-col sm:flex-row sm:items-center gap-3"
@@ -513,7 +596,7 @@ export default function GroceryStorefront() {
                                     {aiResult.items.map((item) => (
                                         <div
                                             key={item.productId}
-                                            className="p-3 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between"
+                                            className="animate-stream-item p-3 rounded-2xl bg-white border border-slate-200/80 flex flex-col justify-between"
                                         >
                                             <div>
                                                 <div className="flex items-center justify-between">
@@ -609,7 +692,7 @@ export default function GroceryStorefront() {
                                         ₹{product.pricePerKg}.00 / {theme.unit}
                                     </span>
 
-                                    <div className="h-9 min-w-[90px] flex items-center justify-center">
+                                    <div className="h-9 min-w-22.5 flex items-center justify-center">
                                         {activeQty === 0 ? (
                                             // STATE A: Render the clean flat ADD button if qty is 0
                                             <button
@@ -726,7 +809,7 @@ export default function GroceryStorefront() {
 
                                                     {/* Right: Inline Cart Micro-Stepper Tools */}
                                                     <div className="flex items-center space-x-3">
-                                                        <span className="text-sm font-black text-slate-900 min-w-[60px] text-right">
+                                                        <span className="text-sm font-black text-slate-900 min-w-15 text-right">
                                                             ₹{lineItemTotal}
                                                         </span>
 

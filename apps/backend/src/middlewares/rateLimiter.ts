@@ -1,6 +1,6 @@
-import { rateLimit } from 'express-rate-limit';
-import { RedisStore } from 'rate-limit-redis';
-import { createClient } from 'redis';
+import { rateLimit } from 'express-rate-limit'; //Third party middleware for Express to limit requests per IP address
+import { RedisStore } from 'rate-limit-redis'; //(RedisStore): Plugin for express-rate-limit to store rate limit data in Redis
+import { createClient } from 'redis'; //(node-redis / redisClient): The database driver/translator between your JavaScript code and the Redis server—turning your plain JS calls into the network protocol (RESP) that Upstash Redis understands.
 
 // 1. Create and connect the Redis client using your .env variable
 const redisClient = createClient({
@@ -18,7 +18,8 @@ export const publicCatalogLimiter = rateLimit({
     standardHeaders: true, // Return rate limit info in the 'RateLimit-*' headers
     legacyHeaders: false, // Disable the 'X-RateLimit-*' headers
     store: new RedisStore({
-        sendCommand: (...args: string[]) => redisClient.sendCommand(args),
+        sendCommand: (...args: string[]) => redisClient.sendCommand(args), // Left side (`sendCommand:`): The property name `RedisStore` calls when it wants to talk to Redis
+        // Right side (`redisClient.sendCommand(args)`): The actual method on YOUR `node-redis` client that talks to Upstash
         prefix: 'rl:catalog:',
     }),
 });

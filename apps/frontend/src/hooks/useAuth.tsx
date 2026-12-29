@@ -161,7 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     useEffect(() => {
         // 🟢 FIXED: Check auth.user properties directly since user data is nested in the auth state!
-        if (!auth.user || Object.keys(quantities).length === 0) return;
+        if (!auth.user || auth.user.role !== 'customer' || Object.keys(quantities).length === 0)
+            return;
 
         // 🚀 THE DEBOUNCE GUARDRAIL: Awaits 800ms of click silence before hitting the wire
         const syncTimeout = setTimeout(async () => {

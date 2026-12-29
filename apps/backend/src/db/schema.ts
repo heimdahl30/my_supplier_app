@@ -9,17 +9,24 @@ import {
     check,
     varchar,
     boolean,
+    index,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 
-export const products = pgTable('products', {
-    id: serial('id').primaryKey(),
-    name: text('name').notNull(),
-    category: text('category').notNull(),
-    pricePerKg: numeric('price_per_kg', { precision: 10, scale: 2 }).notNull(),
-    stockKg: integer('stock_kg').notNull(),
-    desc: text('desc').notNull(),
-});
+export const products = pgTable(
+    'products',
+    {
+        id: serial('id').primaryKey(),
+        name: text('name').notNull(),
+        category: text('category').notNull(),
+        pricePerKg: numeric('price_per_kg', { precision: 10, scale: 2 }).notNull(),
+        stockKg: integer('stock_kg').notNull(),
+        desc: text('desc').notNull(),
+    },
+    (table) => [
+        index('idx_products_stock_kg').on(table.stockKg), // <-- 1-line index definition for Index Scan which is much faster than sequential scan when filtering by stockKg > 0 for say 50,000 products in the catalog though for 10, 20 items PostgreSQL will still do a sequential scan but this index is future proof for larger catalogs)
+    ]
+);
 
 // 👤 THE CORE IDENTITY TABLE (Cleaned Up)
 export const customers = pgTable('customers', {
