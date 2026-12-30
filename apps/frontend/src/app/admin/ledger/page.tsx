@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import api from '@/services/api';
 import axios from 'axios';
+import StoreAssistantCard from '@/components/StoreAssistantAI';
 
 interface DisputeAITriage {
     verdict: string;
@@ -458,6 +459,7 @@ export default function ManagerLedgerCockpit() {
                         ⚠️ NETWORK LINK BROKEN: {errorMsg}
                     </div>
                 )}
+                <StoreAssistantCard />
                 {/* 📊 DYNAMIC LIVE VALUE HIGHLIGHT METERS ROW */}
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
                     <div className="rounded-2xl border border-slate-800 bg-slate-800/40 p-5 shadow-xl">
@@ -918,7 +920,7 @@ export default function ManagerLedgerCockpit() {
                                                                                         resolvedUrl
                                                                                     )
                                                                                 }
-                                                                                className="w-10 h-10 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden hover:border-amber-500 transition-colors flex items-center justify-center group flex-shrink-0 cursor-pointer relative"
+                                                                                className="w-10 h-10 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden hover:border-amber-500 transition-colors flex items-center justify-center group shrink-0 cursor-pointer relative"
                                                                                 title="Click to view full evidence photo"
                                                                             >
                                                                                 <div className="absolute inset-0 flex items-center justify-center text-slate-700 text-xs font-sans font-bold select-none group-hover:text-slate-500 transition-colors">
@@ -1100,7 +1102,7 @@ export default function ManagerLedgerCockpit() {
 
                                                                     {/* 🤖 INLINE GEMINI VISION AUDIT RESULT */}
                                                                     {triageResults[order.id] && (
-                                                                        <div className="mt-1 p-2.5 rounded-xl bg-slate-950/90 border border-indigo-500/30 text-left max-w-[260px] space-y-1">
+                                                                        <div className="mt-1 p-2.5 rounded-xl bg-slate-950/90 border border-indigo-500/30 text-left max-w-65 space-y-1">
                                                                             <div className="flex items-center justify-between gap-2">
                                                                                 <span className="text-[10px] font-black uppercase tracking-wider text-indigo-300">
                                                                                     🤖{' '}

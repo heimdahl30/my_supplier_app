@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, Type, type Tool } from '@google/genai';
 import db from '../db/db.ts';
 import { strictActionLimiter } from '../middlewares/rateLimiter.ts';
-import { eq, gt } from 'drizzle-orm';
+import { eq, gt, sql, lt, ilike, and } from 'drizzle-orm';
 import { orders, products } from '../db/schema.ts';
 import authenticateToken from '../middlewares/auth.ts';
 import requireAdmin from '../middlewares/admin.ts';
@@ -436,6 +436,173 @@ Determine:
         return res.status(500).json({
             error: 'AI Vision Triage failed to analyze dispute evidence.',
         });
+    }
+});
+
+// 1. Define the 2 tools Gemini is allowed to call
+const storeTools: Tool[] = [
+    {
+        functionDeclarations: [
+            {
+                name: 'searchProducts',
+                description:
+                    'Search live grocery inventory in PostgreSQL by product name keyword, category, or low-stock threshold.',
+                parameters: {
+                    type: Type.OBJECT,
+                    properties: {
+                        keyword: {
+                            type: Type.STRING,
+                            description:
+                                'Optional product name search term (e.g., "paneer", "milk")',
+                        },
+                        maxStockKg: {
+                            type: Type.NUMBER,
+                            description:
+                                'Optional stock threshold to find low-stock items (e.g., 5 for items under 5kg)',
+                        },
+                    },
+                },
+            },
+            {
+                name: 'getStoreStats',
+                description:
+                    'Get live store operational metrics from PostgreSQL: total orders, total revenue, and pending refund disputes.',
+                parameters: {
+                    type: Type.OBJECT,
+                    properties: {},
+                },
+            },
+        ],
+    },
+];
+
+// 2. Execute whichever tool Gemini requested against live PostgreSQL
+async function executeStoreTool(name: string, args: Record<string, any>) {
+    if (name === 'searchProducts') {
+        const conditions = [];
+        if (args.keyword) {
+            conditions.push(ilike(products.name, `%${args.keyword}%`));
+        }
+        if (typeof args.maxStockKg === 'number') {
+            conditions.push(lt(products.stockKg, args.maxStockKg));
+        }
+
+        const rows = await db.query.products.findMany({
+            where: conditions.length > 0 ? and(...conditions) : undefined,
+            columns: { id: true, name: true, category: true, pricePerKg: true, stockKg: true },
+            limit: 15,
+        });
+        return { products: rows };
+    }
+
+    if (name === 'getStoreStats') {
+        const allOrders = await db.query.orders.findMany({
+            columns: {
+                id: true,
+                status: true,
+                totalPrice: true,
+                refundStatus: true,
+                refundedAmount: true,
+            },
+        });
+
+        const totalOrders = allOrders.length;
+        const totalRevenue = allOrders
+            .filter((o) => o.status !== 'Cancelled' && o.refundStatus !== 'Requested')
+            .reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
+        const pendingDisputes = allOrders.filter((o) => o.refundStatus === 'Requested').length;
+
+        return {
+            totalOrders,
+            totalRevenueInr: Number(totalRevenue.toFixed(2)),
+            pendingDisputes,
+        };
+    }
+
+    return { error: `Unknown tool: ${name}` };
+}
+
+aiRouter.post('/store-assistant', authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const { question } = req.body;
+        if (!question || typeof question !== 'string' || !question.trim()) {
+            return res
+                .status(400)
+                .json({ error: 'Please enter a question for the Store Assistant.' });
+        }
+
+        // Conversation history passed back and forth during the tool-calling loop
+        const contents: any[] = [{ role: 'user', parts: [{ text: question.trim() }] }];
+        const toolsUsed: string[] = [];
+
+        // Agent loop (max 4 turns as a safety guardrail against infinite loops)
+        for (let step = 0; step < 4; step++) {
+            const response = await ai.models.generateContent({
+                model: 'gemini-3.5-flash-lite',
+                contents,
+                config: {
+                    systemInstruction:
+                        'You are an executive operations assistant for MyStore. Always use your database tools to check live inventory and order stats before answering. Keep answers concise, data-backed and formatted in clean plain text without markdown asterisks (**)..',
+                    tools: storeTools,
+                },
+            });
+
+            const calls = response.functionCalls;
+
+            // If Gemini didn't ask for any more tools, we have the final grounded answer!
+            if (!calls || calls.length === 0) {
+                return res.status(200).json({
+                    answer: response.text || 'No response generated.',
+                    toolsUsed,
+                });
+            }
+
+            // Append Gemini's tool-call request to conversation history
+            const modelParts = response.candidates?.[0]?.content?.parts;
+            if (modelParts) {
+                contents.push({ role: 'model', parts: modelParts });
+            }
+
+            const validCalls = calls.filter((call): call is typeof call & { name: string } =>
+                Boolean(call.name)
+            );
+
+            const functionResponseParts = await Promise.all(
+                validCalls.map(async (call) => {
+                    toolsUsed.push(call.name);
+                    try {
+                        const toolResult = await executeStoreTool(
+                            call.name,
+                            (call.args as Record<string, any>) || {}
+                        );
+                        return {
+                            functionResponse: {
+                                name: call.name,
+                                response: toolResult,
+                            },
+                        };
+                    } catch (toolErr: any) {
+                        return {
+                            functionResponse: {
+                                name: call.name,
+                                response: {
+                                    error: toolErr?.message || `Failed to run ${call.name}`,
+                                },
+                            },
+                        };
+                    }
+                })
+            );
+
+            contents.push({ role: 'user', parts: functionResponseParts });
+        }
+
+        return res.status(500).json({ error: 'Agent exceeded maximum tool steps.' });
+    } catch (error) {
+        console.error('Store Assistant Agent Error:', error);
+        return res
+            .status(500)
+            .json({ error: 'Unable to process Store Assistant query right now.' });
     }
 });
 
