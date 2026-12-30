@@ -11,7 +11,7 @@ interface AssistantResponse {
 
 const SAMPLE_PROMPTS = [
     'Which items have stock under 5kg?',
-    'What is our total revenue and how many pending refund disputes do we have?',
+    'What is our store revenue and how many pending refund disputes do we have?',
     'Check stock for paneer and show overall store stats',
 ];
 
