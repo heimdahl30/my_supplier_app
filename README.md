@@ -34,7 +34,7 @@ The core logic, relational engines, transaction schemas, and integration testing
 - **[🟢 DONE] Phase 3: Comprehensive End-to-End (E2E) Test Coverage.** Full 8-phase browser simulation suite via Playwright alongside Vitest frontend unit tests and Supertest backend integration tests.
 - **[🟢 DONE] Phase 4: CI/CD Pipeline Automation.** Multi-job GitHub Actions workflow provisioning ephemeral PostgreSQL & Redis containers, validating production builds, and gating deployments on green tests.
 - **[🟢 DONE] Phase 5: Production Cloud Deployment.** Deployed live across Vercel (Next.js Edge), Render (Express + Socket.IO), Neon Serverless PostgreSQL, and Upstash TLS Redis with test-gated webhook CD.
-- **[🟢 DONE] Phase 6: Applied Generative AI Workflows.** Integrated **Gemini 3.5 Flash-Lite** (`@google/genai`) with **Structured JSON Outputs (`responseSchema`)** for database-grounded **AI Smart Basket** curation and **Multimodal Vision Dispute Triage** in the Executive Master Ledger.
+- **[🟢 DONE] Phase 6: Applied Generative AI Workflows.** Built a **Streaming AI Smart Basket** (NDJSON over SSE), **Multimodal Vision Dispute Triage** (responseSchema + Base64 image auditing), and a **Multi-Tool Executive Operations Agent** (Promise.all parallel Drizzle PostgreSQL tool execution).
 
 ---
 
@@ -165,8 +165,9 @@ The application intentionally selects **PostgreSQL** over NoSQL alternatives (li
 
 Rather than using unconstrained conversational chatbots, the platform embeds **Gemini 3.5 Flash-Lite** (`@google/genai`) directly into operational business workflows using strict JSON Schema enforcement (`responseSchema`):
 
-- **Database-Grounded AI Smart Basket (`POST /api/v1/ai/smart-basket`):** Translates natural-language shopper prompts (e.g., _"Healthy breakfast items under ₹300"_) into a validated shopping cart. The Express backend queries live in-stock products from PostgreSQL first, injects that compact catalog as grounding context, enforces strict JSON output types, caps quantities against real inventory stock, and hydrates the user's cart in one click.
+- **SSE/NDJSON Streaming Smart Basket (`POST /api/v1/ai/smart-basket`):** Queries live in-stock catalog rows first and streams validated product cards line-by-line over Server-Sent Events (`text/event-stream`) using `fetch` + `ReadableStream` decoding, reducing time-to-first-item while enforcing real inventory caps.
 - **Multimodal Vision Dispute Triage (`POST /api/v1/ai/triage-dispute`):** Automates quality auditing for store managers inside the Master Ledger. When a customer files a refund claim with Base64 photographic evidence, Gemini inspects both the image buffer (`inlineData`) and written complaint alongside ordered line items to output a structured recommendation (`verdict`, `confidence`, `visualFindings`, and `recommendedAction`).
+- **Multi-Tool Executive Operations Agent (`POST /api/v1/ai/store-assistant`):** Runs a guarded multi-turn function-calling loop (`Promise.all` parallel tool execution with per-tool fault isolation) exposing two live PostgreSQL Drizzle tools—`searchProducts` (keyword and low-stock filtering) and `getStoreStats` (order volume, net revenue, and pending disputes)—locked behind `requireAdmin` RBAC middleware.
 
 ---
 
