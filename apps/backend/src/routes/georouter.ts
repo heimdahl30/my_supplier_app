@@ -169,7 +169,6 @@ geoRouter.get('/search-address', async (req, res) => {
                 format: 'json',
                 limit: 1,
                 addressdetails: 1,
-                countrycodes: 'in', // Pins lookups strictly inside India to prevent network timeouts
             },
             headers: {
                 Accept: 'application/json',
