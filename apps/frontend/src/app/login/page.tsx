@@ -119,7 +119,7 @@ export default function LoginPage() {
                 </button>
                 <div className="mt-4 pt-4 border-t border-slate-200">
                     <p className="text-xs text-center text-slate-500 mb-2">
-                        Recruiter Quick Demo (1-Click Sign In)
+                        Quick Demo (1-Click Sign In)
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                         <button
