@@ -74,6 +74,10 @@ export default function LoginPage() {
         }
     };
 
+    const handleDemoLogin = async (email: string, password: string) => {
+        await onSubmitHandler({ email, password });
+    };
+
     return (
         <div className="flex min-h-screen items-center justify-center bg-slate-50">
             <form
@@ -113,6 +117,29 @@ export default function LoginPage() {
                 >
                     {isSubmitting ? 'Signing In...' : 'Sign In'}
                 </button>
+                <div className="mt-4 pt-4 border-t border-slate-200">
+                    <p className="text-xs text-center text-slate-500 mb-2">
+                        Recruiter Quick Demo (1-Click Sign In)
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            onClick={() =>
+                                handleDemoLogin('demo.customer@mystore.app', 'Demo@1234')
+                            }
+                            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                            Demo Customer
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleDemoLogin('demo.manager@mystore.app', 'Demo@1234')}
+                            className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                        >
+                            Demo Manager
+                        </button>
+                    </div>
+                </div>
             </form>
         </div>
     );
