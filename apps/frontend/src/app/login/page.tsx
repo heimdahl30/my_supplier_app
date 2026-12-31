@@ -133,7 +133,9 @@ export default function LoginPage() {
                         </button>
                         <button
                             type="button"
-                            onClick={() => handleDemoLogin('demo.manager@mystore.app', 'Demo@1234')}
+                            onClick={() =>
+                                handleDemoLogin('demo.manager@mystore.app', 'Demo@12345')
+                            }
                             className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                         >
                             Demo Manager
