@@ -534,6 +534,7 @@ aiRouter.post('/store-assistant', authenticateToken, requireAdmin, async (req, r
         // Conversation history passed back and forth during the tool-calling loop
         const contents: any[] = [{ role: 'user', parts: [{ text: question.trim() }] }];
         const toolsUsed: string[] = [];
+        const seenCalls = new Set<string>(); //Track every (toolName + args) fingerprint
 
         // Agent loop (max 4 turns as a safety guardrail against infinite loops)
         for (let step = 0; step < 4; step++) {
@@ -547,7 +548,24 @@ aiRouter.post('/store-assistant', authenticateToken, requireAdmin, async (req, r
                 },
             });
 
-            const calls = response.functionCalls;
+            /*
+            const response above looks like this:
+            {
+  "candidates": [
+    { "content": { "parts": [{ "text": "Truffles are currently not available in our inventory." }] } }
+  ]
+}
+  or,
+  {
+  "candidates": [
+    { "content": { "parts": [{ "functionCalls": [{ "name": "getInventoryStatus", "args": { "productId": "123" } }] }] } }
+  ]
+}
+
+  That is why we need getters like response.text and repsonse.functionCalls so that we don't have to write response.candidates?.[0]?.text to get answers.
+  */
+
+            const calls = response.functionCalls; // JS getters defined on response class instance and digs into response.candidates[0].content.parts; response.text is also a getter; candidates is the raw array of generated responses sent back by Google's servers; calls would look like [{ name: 'searchProducts', args: { keyword: 'milk' } }] if Gemini requested a tool call.
 
             // If Gemini didn't ask for any more tools, we have the final grounded answer!
             if (!calls || calls.length === 0) {
@@ -569,6 +587,22 @@ aiRouter.post('/store-assistant', authenticateToken, requireAdmin, async (req, r
 
             const functionResponseParts = await Promise.all(
                 validCalls.map(async (call) => {
+                    const args = (call.args as Record<string, any>) || {};
+                    const signature = `${call.name}:${JSON.stringify(args)}`;
+
+                    // Block identical duplicate tool calls without hitting PostgreSQL again
+                    if (seenCalls.has(signature)) {
+                        return {
+                            functionResponse: {
+                                name: call.name,
+                                response: {
+                                    error: 'Duplicate tool call blocked. Use the data you already received to answer now.',
+                                },
+                            },
+                        };
+                    }
+
+                    seenCalls.add(signature);
                     toolsUsed.push(call.name);
                     try {
                         const toolResult = await executeStoreTool(
@@ -596,8 +630,21 @@ aiRouter.post('/store-assistant', authenticateToken, requireAdmin, async (req, r
 
             contents.push({ role: 'user', parts: functionResponseParts });
         }
+        // 👈 3. Post-loop fallback: strip tools (`tools: []`) so Gemini must summarize what it already has
+        const finalFallback = await ai.models.generateContent({
+            model: 'gemini-3.5-flash-lite',
+            contents,
+            config: {
+                systemInstruction:
+                    'Summarize the store data gathered so far concisely in clean plain text without markdown asterisks (**).',
+                tools: [],
+            },
+        });
 
-        return res.status(500).json({ error: 'Agent exceeded maximum tool steps.' });
+        return res.status(200).json({
+            answer: finalFallback.text || 'Unable to complete analysis within step limit.',
+            toolsUsed,
+        });
     } catch (error) {
         console.error('Store Assistant Agent Error:', error);
         return res
